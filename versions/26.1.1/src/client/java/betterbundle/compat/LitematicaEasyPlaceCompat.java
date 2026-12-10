@@ -3,7 +3,6 @@ package bettershulkerhud.compat;
 import bettershulkerhud.BetterBundleMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -27,26 +26,6 @@ public final class LitematicaEasyPlaceCompat {
 
     private LitematicaEasyPlaceCompat() {}
 
-    public static boolean shouldBlockFallbackPlacement(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) {
-            return false;
-        }
-        initialize();
-        if (!available) return false;
-
-        try {
-            boolean enabled = (boolean) getBooleanValue.invoke(easyPlaceMode);
-            boolean handling = (boolean) isHandling.invoke(null);
-            return shouldBlockFallback(enabled, handling, true);
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            available = false;
-            BetterBundleMod.LOGGER.warn(
-                    "Disabling Litematica easy-place fallback guard after a compatibility error",
-                    exception);
-            return false;
-        }
-    }
-
     public static boolean shouldPreserveEmptyBucketSelection(
             ItemStack required, ItemStack held) {
         if (required == null || held == null
@@ -65,11 +44,6 @@ public final class LitematicaEasyPlaceCompat {
                     exception);
             return false;
         }
-    }
-
-    static boolean shouldBlockFallback(
-            boolean easyPlaceEnabled, boolean easyPlaceHandling, boolean blockItem) {
-        return easyPlaceEnabled && !easyPlaceHandling && blockItem;
     }
 
     static boolean shouldPreserveEmptyBucketSelection(
@@ -161,7 +135,7 @@ public final class LitematicaEasyPlaceCompat {
             available = true;
         } catch (ReflectiveOperationException | LinkageError exception) {
             BetterBundleMod.LOGGER.warn(
-                    "Litematica easy-place fallback guard is unavailable", exception);
+                    "Litematica easy-place compatibility is unavailable", exception);
         }
     }
 }

@@ -86,6 +86,9 @@ dependencies {
     if (project.hasProperty('modmenu_test_jar')) {
         gametestRuntimeOnly files(project.property('modmenu_test_jar'))
     }
+    if (project.hasProperty('litematica_test_jar')) {
+        gametestRuntimeOnly files(project.property('litematica_test_jar'))
+    }
 
     compileOnly files('libs/quickshulker-3.1.1-26.3.jar')
     // The Item Scroller lane also needs a real portable-storage backend to
