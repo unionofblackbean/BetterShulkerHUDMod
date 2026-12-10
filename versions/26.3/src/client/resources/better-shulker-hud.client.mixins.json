@@ -14,8 +14,7 @@
         "ClientPacketListenerMixin",
         "GuiScreenMixin",
         "ItemScrollerInputHandlerMixin",
-        "LitematicaInventoryUtilsMixin",
-        "MultiPlayerGameModeMixin"
+        "LitematicaInventoryUtilsMixin"
     ],
     "injectors": {
         "defaultRequire": 1
