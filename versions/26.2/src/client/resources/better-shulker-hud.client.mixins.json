@@ -4,6 +4,8 @@
     "compatibilityLevel": "JAVA_25",
     "client": [
         "InventoryScreenMixin",
+        "LocalPlayerDropMixin",
+        "RecipeStockMixin",
         "PlayerInventoryScreenMixin",
         "AbstractContainerScreenMixin",
         "AbstractRecipeBookScreenMixin",

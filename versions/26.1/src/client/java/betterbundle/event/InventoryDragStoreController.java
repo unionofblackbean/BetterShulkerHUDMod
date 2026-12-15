@@ -93,7 +93,8 @@ public final class InventoryDragStoreController {
                 boolean safe = inventorySlot
                         != client.player.getInventory().getSelectedSlot()
                         && !QuickShulkerExtractionController.hasOriginFor(stack);
-                yield safe && StorageClientNetwork.storeShulkerInventorySlot(
+                yield safe && !QuickShulkerExtractionController.hasProtectedBoxes()
+                        && StorageClientNetwork.storeShulkerInventorySlot(
                         inventorySlot, oneItem, stack);
             }
         };

@@ -35,6 +35,7 @@ final class PortableReturnTracker {
                          ItemStack sourceContainer, int inventorySlot, int count) {
         if (item == null || item.isEmpty() || count <= 0) return;
         ItemTrace trace = findTrace(player, item, true);
+        if (kind == Kind.BUNDLE) refreshSnapshot(player, sourceContainer);
         for (Route route : trace.routes) {
             if (route.kind == kind && route.sourceContainer == sourceContainer
                     && route.inventorySlot == inventorySlot) {
@@ -70,6 +71,7 @@ final class PortableReturnTracker {
                     inserter.insert(resolvedSlot, item.copyWithCount(routeRequest)),
                     0, routeRequest);
             if (inserted <= 0) continue;
+            if (kind == Kind.BUNDLE) refreshSnapshot(player, route.sourceContainer);
             route.count -= inserted;
             remainingTrackedRequest -= inserted;
             restored += inserted;
@@ -100,6 +102,15 @@ final class PortableReturnTracker {
         removeTraceIfEmpty(player, trace);
     }
 
+    private static void refreshSnapshot(ServerPlayer player, ItemStack bundle) {
+        for (var trace : TRACES.getOrDefault(player, List.of())) {
+            for (var route : trace.routes) {
+                if (route.kind == Kind.BUNDLE && route.sourceContainer == bundle)
+                    route.snapshot = bundle.copy();
+            }
+        }
+    }
+
     private static int resolveInventorySlot(ServerPlayer player, Route route) {
         if (route.kind == Kind.ENDER_CHEST) return -1;
         Inventory inventory = player.getInventory();
@@ -117,7 +128,21 @@ final class PortableReturnTracker {
             route.inventorySlot = Inventory.SLOT_OFFHAND;
             return Inventory.SLOT_OFFHAND;
         }
-        return -1;
+        // Only follow a unique exact copy when a menu replaces the stack instance.
+        int found = -1;
+        for (int i = 0; i <= 36; i++) {
+            int slot = i == 36 ? Inventory.SLOT_OFFHAND : i;
+            ItemStack candidate = inventory.getItem(slot);
+            if (!BundleStorageAccess.isBundle(candidate)
+                    || !ItemStack.matches(candidate, route.snapshot)) continue;
+            if (found >= 0) return -1;
+            found = slot;
+        }
+        if (found >= 0) {
+            route.inventorySlot = found;
+            route.sourceContainer = inventory.getItem(found);
+        }
+        return found;
     }
 
     private static ItemTrace findTrace(
@@ -156,7 +181,8 @@ final class PortableReturnTracker {
 
     private static final class Route {
         private final Kind kind;
-        private final ItemStack sourceContainer;
+        private ItemStack sourceContainer;
+        private ItemStack snapshot;
         private int inventorySlot;
         private int count;
 
@@ -164,6 +190,7 @@ final class PortableReturnTracker {
                       int inventorySlot, int count) {
             this.kind = kind;
             this.sourceContainer = sourceContainer;
+            this.snapshot = kind == Kind.BUNDLE ? sourceContainer.copy() : ItemStack.EMPTY;
             this.inventorySlot = inventorySlot;
             this.count = count;
         }

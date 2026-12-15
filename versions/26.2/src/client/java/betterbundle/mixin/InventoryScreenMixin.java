@@ -24,21 +24,26 @@ public abstract class InventoryScreenMixin {
                 self.imageHeight,
                 mouseX, mouseY);
 
-        // Highlight the source shulker for the hovered HUD item.
-        int inventorySlot = BundlePanelRenderer.getHoveredShulkerInventorySlot();
-        if (inventorySlot >= 0) {
-            Slot slot = betterShulkerHud$findPlayerInventorySlot(self, inventorySlot);
-            if (slot != null && slot.hasItem()) {
-                int sx = self.leftPos + slot.x;
-                int sy = self.topPos + slot.y;
-                var pose = graphics.pose();
-                pose.pushMatrix();
-                pose.translate(sx + 8, sy + 8);
-                float scale = 19f / 16f;
-                pose.scale(scale, scale);
-                pose.translate(-8, -8);
-                graphics.item(slot.getItem(), 0, 0);
-                pose.popMatrix();
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null && BundlePanelRenderer.isEffectivelyVisible()) {
+            for (Slot slot : self.getMenu().slots) {
+                if (slot.container != player.getInventory() || !slot.isActive()
+                        || !bettershulkerhud.util.ShulkerContentsHelper.isShulker(slot.getItem())) continue;
+                int x = self.leftPos + slot.x;
+                int y = self.topPos + slot.y;
+                if (BundlePanelRenderer.isHighlighted(slot.getContainerSlot())) {
+                    int color = 0xFF65EADA;
+                    graphics.fill(x-1, y-1, x+17, y, color);
+                    graphics.fill(x-1, y+16, x+17, y+17, color);
+                    graphics.fill(x-1, y, x, y+16, color);
+                    graphics.fill(x+16, y, x+17, y+16, color);
+                }
+                if (bettershulkerhud.compat.QuickShulkerExtractionController.isProtectedBox(slot.getItem())) {
+                    graphics.fill(x, y, x+7, y+8, 0xCC302514);
+                    graphics.fill(x+2, y+1, x+5, y+5, 0xFFFFCB55);
+                    graphics.fill(x+3, y+2, x+4, y+4, 0xFF302514);
+                    graphics.fill(x+1, y+4, x+6, y+7, 0xFFFFCB55);
+                }
             }
         }
 
@@ -69,6 +74,12 @@ public abstract class InventoryScreenMixin {
     private void betterShulkerHud$hideCursorStagingTooltip(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
+        if (BundlePanelRenderer.isSourcePickerOpen()
+                && BundlePanelRenderer.isSourcePickerInside(
+                mouseX, mouseY, self.leftPos, self.topPos, self.imageHeight)) {
+            ci.cancel();
+            return;
+        }
         if (self instanceof InventoryScreen
                 && betterShulkerHud$isCursorStagingSlot(self.hoveredSlot)) {
             ci.cancel();
@@ -81,19 +92,6 @@ public abstract class InventoryScreenMixin {
         if ((Object) this instanceof InventoryScreen) {
             BundlePanelRenderer.renderCursorTransferPreview(graphics, mouseX, mouseY);
         }
-    }
-
-    @Unique
-    private static Slot betterShulkerHud$findPlayerInventorySlot(
-            AbstractContainerScreen<?> screen, int inventorySlot) {
-        if (net.minecraft.client.Minecraft.getInstance().player == null) return null;
-        var inventory = net.minecraft.client.Minecraft.getInstance().player.getInventory();
-        for (Slot slot : screen.getMenu().slots) {
-            if (slot.container == inventory && slot.getContainerSlot() == inventorySlot) {
-                return slot;
-            }
-        }
-        return null;
     }
 
     @Unique

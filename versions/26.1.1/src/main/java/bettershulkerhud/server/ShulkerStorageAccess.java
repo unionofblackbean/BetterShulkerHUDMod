@@ -30,10 +30,13 @@ public final class ShulkerStorageAccess {
 
         // Prefer matching stacks across all shulkers before consuming a new
         // empty slot. This mirrors the existing client controller's fallback.
-        for (int pass = 0; pass < 2 && !candidate.isEmpty(); pass++) {
+        for (int pass = 0; pass < 3 && !candidate.isEmpty(); pass++) {
             for (int targetSlot = 0; targetSlot < 36 && !candidate.isEmpty(); targetSlot++) {
                 ItemStack shulker = player.getInventory().getItem(targetSlot);
                 if (!StorageServerUtil.isShulker(shulker) || shulker.getCount() != 1) continue;
+                if (pass == 1 && shulker.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
+                        .nonEmptyItemCopyStream().noneMatch(s -> ItemStack.isSameItemSameComponents(s, candidate)))
+                    continue;
                 int moved = insertIntoShulker(shulker, candidate, pass == 0);
                 if (moved > 0) {
                     candidate.shrink(moved);

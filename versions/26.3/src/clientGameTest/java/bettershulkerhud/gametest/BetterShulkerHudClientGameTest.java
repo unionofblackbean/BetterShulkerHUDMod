@@ -489,7 +489,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
         context.waitTicks(5);
 
         context.runOnClient(client -> QuickShulkerExtractionController
-                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK)));
+                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK), null));
         context.waitFor(client -> client.player != null
                 && client.player.getInventory().getSelectedItem().is(Items.GRASS_BLOCK)
                 && client.player.getInventory().getSelectedItem().getCount() == 64

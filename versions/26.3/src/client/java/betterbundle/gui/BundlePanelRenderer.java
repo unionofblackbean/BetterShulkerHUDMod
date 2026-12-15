@@ -108,7 +108,9 @@ public final class BundlePanelRenderer {
     public static String searchQuery = "";
     public static boolean searchFocused = false;
     private static int searchCursorTick = 0;
-    private static int hoveredShulkerInventorySlot = -1;
+    private static long highlightedSlots;
+    private static FlatItem sourcePickerItem;
+    private static int sourcePickerPage;
     private static final PinIn PIN_IN = createPinIn();
 
     private static Player cachedPlayer;
@@ -513,12 +515,127 @@ public final class BundlePanelRenderer {
         return cachedVisibleItems;
     }
 
+    public static boolean isSourcePickerOpen() {
+        return sourcePickerItem != null;
+    }
+
+    public static boolean openSourcePicker(FlatItem item) {
+        if (item == null || item.sources().isEmpty()) return false;
+        sourcePickerItem = item;
+        sourcePickerPage = 0;
+        searchFocused = false;
+        playButtonClick();
+        return true;
+    }
+
+    public static void closeSourcePicker() {
+        sourcePickerItem = null;
+        sourcePickerPage = 0;
+    }
+
+    public static boolean onSourcePickerKeyPress(int key) {
+        if (!isSourcePickerOpen() || key != InputConstants.KEY_ESCAPE) return false;
+        closeSourcePicker();
+        playButtonClick();
+        return true;
+    }
+
+    public static FlatItem getSourcePickerItem() {
+        return sourcePickerItem;
+    }
+
+    public static List<ItemSource> getSourcePickerSources() {
+        return sourcePickerItem == null ? List.of() : sourcePickerItem.sources();
+    }
+
+    private static int sourcePickerRowsPerPage(int leftPos, int topPos, int imageHeight) {
+        return Math.max(1, (sourcePickerAvailableHeight(topPos, imageHeight) - 27) / 26);
+    }
+
+    private static int sourcePickerAvailableHeight(int topPos, int imageHeight) {
+        return gridHeight(topPos, imageHeight);
+    }
+
+    private static int sourcePickerRowHeight(int leftPos, int topPos, int imageHeight) {
+        int rows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+        return Math.max(12, Math.min(30,
+                (sourcePickerAvailableHeight(topPos, imageHeight) - 27) / rows));
+    }
+
+    public static int sourcePickerRowAt(
+            double mouseX, double mouseY, int leftPos, int topPos, int imageHeight) {
+        if (sourcePickerItem == null) return -1;
+        int gx = gridX(leftPos);
+        int gy = gridY(topPos, imageHeight);
+        int width = gridWidth(leftPos);
+        int rowY = gy + 15;
+        int rowHeight = sourcePickerRowHeight(leftPos, topPos, imageHeight);
+        int rows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+        if (mouseX < gx || mouseX >= gx + width || mouseY < rowY) return -1;
+        int row = (int) (mouseY - rowY) / rowHeight;
+        if (row >= rows || mouseY >= rowY + rows * rowHeight) return -1;
+        int index = sourcePickerPage * rows + row;
+        return index < sourcePickerItem.sources().size() ? index : -1;
+    }
+
+    public static boolean isSourcePickerCloseHovered(
+            double mouseX, double mouseY, int leftPos, int topPos, int imageHeight) {
+        if (sourcePickerItem == null) return false;
+        int x = gridX(leftPos) + gridWidth(leftPos) - 16;
+        int y = gridY(topPos, imageHeight) + 1;
+        return mouseX >= x && mouseX < x + 15 && mouseY >= y && mouseY < y + 14;
+    }
+
+    public static boolean isSourcePickerPreviousHovered(
+            double mouseX, double mouseY, int leftPos, int topPos, int imageHeight) {
+        return sourcePickerPage > 0 && sourcePickerPageButtonHovered(
+                mouseX, mouseY, leftPos, topPos, imageHeight, false);
+    }
+
+    public static boolean isSourcePickerNextHovered(
+            double mouseX, double mouseY, int leftPos, int topPos, int imageHeight) {
+        int rows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+        int lastPage = Math.max(0, (sourcePickerItem.sources().size() - 1) / rows);
+        return sourcePickerPage < lastPage && sourcePickerPageButtonHovered(
+                mouseX, mouseY, leftPos, topPos, imageHeight, true);
+    }
+
+    private static boolean sourcePickerPageButtonHovered(
+            double mouseX, double mouseY, int leftPos, int topPos,
+            int imageHeight, boolean next) {
+        if (sourcePickerItem == null) return false;
+        int gx = gridX(leftPos);
+        int gy = gridY(topPos, imageHeight);
+        int width = gridWidth(leftPos);
+        int y = gy + sourcePickerAvailableHeight(topPos, imageHeight) - 12;
+        int x = next ? gx + width - 18 : gx + 2;
+        return mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 12;
+    }
+
+    public static boolean isSourcePickerInside(
+            double mouseX, double mouseY, int leftPos, int topPos, int imageHeight) {
+        return sourcePickerItem != null
+                && mouseX >= gridX(leftPos)
+                && mouseX < gridX(leftPos) + gridWidth(leftPos)
+                && mouseY >= gridY(topPos, imageHeight)
+                && mouseY < gridY(topPos, imageHeight)
+                + sourcePickerAvailableHeight(topPos, imageHeight);
+    }
+
+    public static void changeSourcePickerPage(int delta, int leftPos, int topPos, int imageHeight) {
+        if (sourcePickerItem == null) return;
+        int rows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+        int lastPage = Math.max(0, (sourcePickerItem.sources().size() - 1) / rows);
+        sourcePickerPage = Math.clamp(sourcePickerPage + delta, 0, lastPage);
+    }
+
     public static StorageView getStorageView() {
         return storageView;
     }
 
     public static boolean selectStorageView(StorageView selected) {
         if (selected == null) return false;
+        closeSourcePicker();
         if (!isStorageViewEnabled(selected)) {
             if ((selected == StorageView.ENDER_CHEST
                     && StorageClientNetwork.hasPortableEnderChest())
@@ -668,10 +785,62 @@ public final class BundlePanelRenderer {
         return List.copyOf(result);
     }
 
+    private static final java.util.Set<String> favorites = new HashSet<>();
+    private static final List<StackKey> recent = new ArrayList<>();
+    private static final java.nio.file.Path favoriteFile = FabricLoader.getInstance().getConfigDir()
+            .resolve("better-shulker-hud-favorites.txt");
+    static {
+        try {
+            if (java.nio.file.Files.isRegularFile(favoriteFile))
+                favorites.addAll(java.nio.file.Files.readAllLines(favoriteFile));
+        } catch (java.io.IOException e) {
+            bettershulkerhud.BetterBundleMod.LOGGER.warn("Cannot load favorites", e);
+        }
+    }
+
+    private static String id(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    public static void toggleFavorite(ItemStack stack) {
+        String key = id(stack);
+        if (!favorites.add(key)) favorites.remove(key);
+        cachedCategory = null;
+        scrollToTop();
+        try {
+            java.nio.file.Files.write(favoriteFile, favorites);
+        } catch (java.io.IOException e) {
+            bettershulkerhud.BetterBundleMod.LOGGER.warn("Cannot save favorites", e);
+        }
+    }
+
+    public static void noteRecent(ItemStack stack) {
+        StackKey key = new StackKey(stack);
+        recent.remove(key);
+        recent.add(0, key);
+        if (recent.size() > 16) recent.removeLast();
+        if (searchQuery.equals("!")) cachedCategory = null;
+    }
+
+    public static void clearSessionTools() {
+        recent.clear();
+        BundlePanelInteraction.cancelQuantity();
+    }
+
     public static List<FlatItem> filterItems(List<FlatItem> items, String query) {
         List<FlatItem> filtered = new ArrayList<>();
         for (FlatItem fi : items) {
             if (currentCategory.matches(fi.stack())) filtered.add(fi);
+        }
+        if (query.equals("!")) {
+            filtered.removeIf(f -> !recent.contains(new StackKey(f.stack())));
+            filtered.sort(Comparator.comparingInt(f -> recent.indexOf(new StackKey(f.stack()))));
+            return filtered;
+        }
+        if (!favorites.isEmpty()) filtered.sort(Comparator.comparing(f -> !favorites.contains(id(f.stack()))));
+        if (query.equals("*")) {
+            filtered.removeIf(f -> !favorites.contains(id(f.stack())));
+            return filtered;
         }
         if (query.isEmpty()) return filtered;
         String q = query.toLowerCase(Locale.ROOT);
@@ -683,6 +852,17 @@ public final class BundlePanelRenderer {
     }
 
     private static boolean matchesSearch(FlatItem fi, String q) {
+        if (q.startsWith("@")) {
+            String box = q.substring(1);
+            return fi.sources().stream().anyMatch(s ->
+                    s.containerStack().getHoverName().getString().toLowerCase(Locale.ROOT).contains(box));
+        }
+        if (q.startsWith("#")) {
+            String detail = q.substring(1);
+            return net.minecraft.client.gui.screens.Screen.getTooltipFromItem(
+                    Minecraft.getInstance(), fi.stack().copyWithCount(1)).stream()
+                    .anyMatch(line -> line.getString().toLowerCase(Locale.ROOT).contains(detail));
+        }
         String name = fi.stack().getDisplayName().getString().toLowerCase(Locale.ROOT);
         if (name.contains(q)) return true;
         if (Configs.Features.PINYIN_SEARCH.getBooleanValue() && PIN_IN != null) {
@@ -749,7 +929,7 @@ public final class BundlePanelRenderer {
         cachedEnderFlatItems = List.of();
         cachedEnderRevision = Long.MIN_VALUE;
         cachedVisibleEnderRevision = Long.MIN_VALUE;
-        hoveredShulkerInventorySlot = -1;
+        highlightedSlots = 0;
         activeContentsSnapshot = null;
     }
 
@@ -822,7 +1002,9 @@ public final class BundlePanelRenderer {
                     liveContents.inventorySlot(), liveContents.shulkerStack().copy(),
                     copyStacks(liveContents.contents()), player.tickCount + 12);
         } else if (activeContentsSnapshot != null
-                && player.tickCount > activeContentsSnapshot.expiresAtTick()) {
+                && (player.tickCount > activeContentsSnapshot.expiresAtTick()
+                || !ItemStack.isSameItemSameComponents(inv.getItem(activeContentsSnapshot.inventorySlot()),
+                        activeContentsSnapshot.shulkerStack()))) {
             activeContentsSnapshot = null;
         }
         ActiveContentsSnapshot contentsOverride = activeContentsSnapshot;
@@ -843,6 +1025,7 @@ public final class BundlePanelRenderer {
         }
         boolean newContainerScreen = cachedPlayer != player || cachedScreen != client.gui.screen();
         if (!newContainerScreen && cachedInventoryFingerprint == fingerprint) return;
+        if (newContainerScreen) closeSourcePicker();
 
         List<ShulkerSlotEntry> all = new ArrayList<>();
         List<ShulkerSlotEntry> nonEmpty = new ArrayList<>();
@@ -850,7 +1033,8 @@ public final class BundlePanelRenderer {
             ItemStack stack = inv.getItem(i);
             List<ItemStack> contents;
             if (contentsOverride != null && contentsOverride.inventorySlot() == i
-                    && (stack.isEmpty() || ShulkerContentsHelper.isShulker(stack))) {
+                    && (liveContents != null && stack.isEmpty()
+                    || ItemStack.isSameItemSameComponents(stack, contentsOverride.shulkerStack()))) {
                 if (stack.isEmpty()) stack = contentsOverride.shulkerStack();
                 contents = contentsOverride.contents();
             } else {
@@ -938,9 +1122,13 @@ public final class BundlePanelRenderer {
         return false;
     }
 
-    public static int getHoveredShulkerInventorySlot() {
-        return Configs.Features.HUD_ENABLED.getBooleanValue()
-                ? hoveredShulkerInventorySlot : -1;
+    public static boolean isHighlighted(int index) {
+        return index >= 0 && index < 36 && (highlightedSlots & (1L << index)) != 0;
+    }
+
+    private static void highlightSource(ItemSource source) {
+        if (source.storageView() == StorageView.SHULKERS && source.inventorySlot() >= 0
+                && source.inventorySlot() < 36) highlightedSlots |= 1L << source.inventorySlot();
     }
     public static boolean isEffectivelyVisible() {
         return Configs.Features.HUD_ENABLED.getBooleanValue()
@@ -957,6 +1145,8 @@ public final class BundlePanelRenderer {
         return hasAnyPortableStorage();
     }
     public static void toggleVisible() {
+        BundlePanelInteraction.cancelQuantity();
+        closeSourcePicker();
         Configs.Features.HUD_ENABLED.setBooleanValue(
                 !Configs.Features.HUD_ENABLED.getBooleanValue());
         Configs.saveToFile();
@@ -1191,10 +1381,12 @@ public final class BundlePanelRenderer {
     }
 
     public static boolean onCharTyped(int codepoint) {
+        if (BundlePanelInteraction.quantityChar(codepoint)) return true;
         if (!searchFocused) return false;
         if (Character.isValidCodePoint(codepoint)
                 && !Character.isISOControl(codepoint)) {
-            searchQuery += new String(Character.toChars(codepoint));
+            if (searchQuery.codePointCount(0, searchQuery.length()) < 128)
+                searchQuery += new String(Character.toChars(codepoint));
             scrollOffset = 0;
         }
         return true;
@@ -1203,7 +1395,10 @@ public final class BundlePanelRenderer {
     public static boolean onSearchKeyPress(int key, int modifiers) {
         if (!searchFocused) return false;
         if (key == InputConstants.KEY_BACKSPACE) {
-            if (!searchQuery.isEmpty()) { searchQuery = searchQuery.substring(0, searchQuery.length() - 1); scrollOffset = 0; }
+            if (!searchQuery.isEmpty()) {
+                searchQuery = searchQuery.substring(0, searchQuery.offsetByCodePoints(searchQuery.length(), -1));
+                scrollOffset = 0;
+            }
             return true;
         } else if (key == InputConstants.KEY_ESCAPE) {
             searchQuery = ""; searchFocused = false; scrollOffset = 0;
@@ -1236,7 +1431,9 @@ public final class BundlePanelRenderer {
         if (text == null || text.isEmpty()) return;
         StringBuilder accepted = new StringBuilder();
         text.codePoints()
+                .limit(512)
                 .filter(codepoint -> !Character.isISOControl(codepoint))
+                .limit(Math.max(0, 128 - searchQuery.codePointCount(0, searchQuery.length())))
                 .forEach(accepted::appendCodePoint);
         if (!accepted.isEmpty()) {
             searchQuery += accepted;
@@ -1247,6 +1444,7 @@ public final class BundlePanelRenderer {
     // --- render ---
 
     public static void render(GuiGraphicsExtractor graphics, int leftPos, int topPos, int imageHeight, int mouseX, int mouseY) {
+        highlightedSlots = 0;
         if (!hasRenderablePanel()) { scrollOffset = 0; return; }
         selectFirstAvailableStorageView();
         if (storageView == StorageView.ENDER_CHEST
@@ -1255,6 +1453,21 @@ public final class BundlePanelRenderer {
             StorageClientNetwork.requestEnderContents();
         }
         List<FlatItem> items = getVisibleItems();
+        if (sourcePickerItem != null) {
+            StackKey pickerKey = new StackKey(sourcePickerItem.stack());
+            sourcePickerItem = items.stream()
+                    .filter(item -> new StackKey(item.stack()).equals(pickerKey))
+                    .findFirst()
+                    .filter(item -> !item.sources().isEmpty())
+                    .orElse(null);
+        }
+        if (sourcePickerItem == null) {
+            sourcePickerPage = 0;
+        } else {
+            int pickerRows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+            sourcePickerPage = Math.min(sourcePickerPage,
+                    (sourcePickerItem.sources().size() - 1) / pickerRows);
+        }
         if (items.isEmpty()) scrollOffset = 0;
 
         int pw = panelWidth(leftPos);
@@ -1337,41 +1550,46 @@ public final class BundlePanelRenderer {
         int startRow = scrollOffset;
         int hoveredFlatIndex = -1;
 
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < columns; col++) {
-                int flatIndex = (startRow + row) * columns + col;
-                int sx = gridX + col * (SLOT_SIZE + SLOT_SPACING);
-                int sy = gridY + row * (SLOT_SIZE + SLOT_SPACING);
+        if (isSourcePickerOpen()) {
+            renderSourcePicker(graphics, font, mouseX, mouseY,
+                    leftPos, topPos, imageHeight);
+        } else {
+            for (int row = 0; row < rows; row++) {
+                for (int col = 0; col < columns; col++) {
+                    int flatIndex = (startRow + row) * columns + col;
+                    int sx = gridX + col * (SLOT_SIZE + SLOT_SPACING);
+                    int sy = gridY + row * (SLOT_SIZE + SLOT_SPACING);
 
-                boolean hovered = mouseX >= sx && mouseX < sx + SLOT_SIZE
-                        && mouseY >= sy && mouseY < sy + SLOT_SIZE;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE,
-                        sx, sy, SLOT_SIZE, SLOT_SIZE);
-                if (hovered) {
-                    graphics.fill(sx + 1, sy + 1,
-                            sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x80FFFFFF);
-                }
+                    boolean hovered = mouseX >= sx && mouseX < sx + SLOT_SIZE
+                            && mouseY >= sy && mouseY < sy + SLOT_SIZE;
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE,
+                            sx, sy, SLOT_SIZE, SLOT_SIZE);
+                    if (hovered) {
+                        graphics.fill(sx + 1, sy + 1,
+                                sx + SLOT_SIZE - 1, sy + SLOT_SIZE - 1, 0x80FFFFFF);
+                    }
 
-                if (flatIndex >= items.size()) continue;
-                FlatItem fi = items.get(flatIndex);
-                graphics.item(fi.stack(), sx + 1, sy + 1);
-                renderItemDecorations(graphics, client.font, fi.stack(), sx + 1, sy + 1);
+                    if (flatIndex >= items.size()) continue;
+                    FlatItem fi = items.get(flatIndex);
+                    graphics.item(fi.stack(), sx + 1, sy + 1);
+                    if (!favorites.isEmpty() && favorites.contains(id(fi.stack())))
+                        graphics.fill(sx + 1, sy + 1, sx + 5, sy + 4, 0xFFFFCB55);
+                    renderItemDecorations(graphics, client.font, fi.stack(), sx + 1, sy + 1);
 
-                if (hovered) {
-                    hoveredFlatIndex = flatIndex;
+                    if (hovered) {
+                        hoveredFlatIndex = flatIndex;
+                    }
                 }
             }
-        }
 
-        if (hoveredFlatIndex >= 0) {
-            int hRow = hoveredFlatIndex / columns - startRow;
-            int hCol = hoveredFlatIndex % columns;
-            int hx = gridX + hCol * (SLOT_SIZE + SLOT_SPACING);
-            int hy = gridY + hRow * (SLOT_SIZE + SLOT_SPACING);
-            graphics.setTooltipForNextFrame(client.font, items.get(hoveredFlatIndex).stack(), mouseX, mouseY);
-            hoveredShulkerInventorySlot = items.get(hoveredFlatIndex).inventorySlot();
-        } else {
-            hoveredShulkerInventorySlot = -1;
+            if (hoveredFlatIndex >= 0) {
+                int hRow = hoveredFlatIndex / columns - startRow;
+                int hCol = hoveredFlatIndex % columns;
+                int hx = gridX + hCol * (SLOT_SIZE + SLOT_SPACING);
+                int hy = gridY + hRow * (SLOT_SIZE + SLOT_SPACING);
+                showStockTooltip(graphics, client, items.get(hoveredFlatIndex), mouseX, mouseY);
+                for (ItemSource source : items.get(hoveredFlatIndex).sources()) highlightSource(source);
+            }
         }
 
         // Framed search/title area.
@@ -1379,10 +1597,13 @@ public final class BundlePanelRenderer {
             int sbx = searchBarX(leftPos);
             int sby = panelY + 3;
             int sbw = searchBarWidth(leftPos);
-            boolean active = searchFocused;
+            boolean active = searchFocused || BundlePanelInteraction.editingQuantity();
             drawInputField(graphics, sbx, sby, sbw, SEARCH_BAR_HEIGHT, active);
             int textY = sby + (SEARCH_BAR_HEIGHT - font.lineHeight) / 2;
-            if (searchQuery.isEmpty() && !searchFocused) {
+            if (BundlePanelInteraction.editingQuantity()) {
+                graphics.text(font, fitTail(font, BundlePanelInteraction.quantityText(), sbw - 8),
+                        sbx + 4, textY, COLOR_TEXT, false);
+            } else if (searchQuery.isEmpty() && !searchFocused) {
                 String placeholder = Component.translatable(
                         "message.better-shulker-hud.search").getString();
                 graphics.text(font, fitTail(font, placeholder, sbw - 7),
@@ -1404,20 +1625,26 @@ public final class BundlePanelRenderer {
             }
         }
 
-        // Capacity display in the footer.
-        int[] stats = getStorageStats();
-        String countText = fitTail(font, stats[0] + " / " + stats[1], gridWidth);
-        int textW = font.width(countText);
-        int countX = gridX + gridWidth - textW;
-        int countY = panelY + panelHeight - 17;
-        graphics.text(font, countText, countX, countY, COLOR_TEXT_MUTED, false);
+        if (!isSourcePickerOpen()) {
+            int[] stats = getStorageStats();
+            String footerText = hoveredFlatIndex >= 0
+                    && !items.get(hoveredFlatIndex).sources().isEmpty()
+                    ? Component.translatable(
+                            "message.better-shulker-hud.source_picker.hint").getString()
+                    : stats[0] + " / " + stats[1];
+            String countText = fitTail(font, footerText, gridWidth);
+            int textW = font.width(countText);
+            int countX = gridX + gridWidth - textW;
+            int countY = panelY + panelHeight - 17;
+            graphics.text(font, countText, countX, countY, COLOR_TEXT_MUTED, false);
+        }
 
         int returnX = returnButtonX(leftPos);
         int returnY = returnButtonY(topPos, imageHeight);
         boolean returnHovered = isReturnButtonHovered(
                 mouseX, mouseY, leftPos, topPos, imageHeight);
         boolean canReturn = storageView == StorageView.SHULKERS
-                && QuickShulkerExtractionController.canOrganizeInventory();
+                && (client.gui.screen() instanceof InventoryScreen || QuickShulkerExtractionController.canOrganizeInventory());
         drawVanillaButton(graphics, returnX, returnY, CONTROL_SIZE, CONTROL_SIZE,
                 returnHovered, canReturn);
         renderScaledCategoryIcon(graphics, new ItemStack(Items.HOPPER),
@@ -1457,6 +1684,117 @@ public final class BundlePanelRenderer {
                     mouseX, mouseY);
         }
 
+    }
+
+    private static void renderSourcePicker(
+            GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY,
+            int leftPos, int topPos, int imageHeight) {
+        FlatItem selected = sourcePickerItem;
+        if (selected == null) return;
+        int gx = gridX(leftPos);
+        int gy = gridY(topPos, imageHeight);
+        int width = gridWidth(leftPos);
+        int height = sourcePickerAvailableHeight(topPos, imageHeight);
+        int closeX = gx + width - 16;
+        boolean closeHovered = isSourcePickerCloseHovered(
+                mouseX, mouseY, leftPos, topPos, imageHeight);
+        drawVanillaButton(graphics, closeX, gy + 1, 15, 14, closeHovered, true);
+        graphics.text(font, "×", closeX + 4, gy + 2, COLOR_TEXT, false);
+
+        Component title = Component.translatable(
+                "message.better-shulker-hud.source_picker.title",
+                selected.stack().getHoverName(), selected.stack().getCount());
+        String total = "×" + selected.stack().getCount();
+        int totalX = closeX - 3 - font.width(total);
+        if (totalX >= gx + 2) graphics.text(font, total, totalX, gy + 3, COLOR_TEXT, false);
+        graphics.text(font, pickerLabel(font, selected.stack().getHoverName().getString(),
+                totalX - gx - 5), gx + 2, gy + 3, COLOR_TEXT, false);
+        if (mouseX >= gx && mouseX < closeX && mouseY >= gy && mouseY < gy + 15)
+            graphics.setTooltipForNextFrame(font, title, mouseX, mouseY);
+
+        int rows = sourcePickerRowsPerPage(leftPos, topPos, imageHeight);
+        int first = sourcePickerPage * rows;
+        int rowY = gy + 15;
+        int rowHeight = sourcePickerRowHeight(leftPos, topPos, imageHeight);
+        for (int row = 0; row < rows; row++) {
+            int index = first + row;
+            if (index >= selected.sources().size()) break;
+            ItemSource source = selected.sources().get(index);
+            int y = rowY + row * rowHeight;
+            boolean hovered = sourcePickerRowAt(
+                    mouseX, mouseY, leftPos, topPos, imageHeight) == index;
+            var details = new ArrayList<Component>();
+            boolean ender = source.storageView() == StorageView.ENDER_CHEST;
+            if (hovered) {
+                highlightSource(source);
+                details.add(title);
+                details.add(source.containerStack().getHoverName());
+                details.add(ender ? Component.translatable("message.better-shulker-hud.source_picker.slot",
+                        source.shulkerSlot() + 1) : Component.translatable(
+                        "message.better-shulker-hud.source_picker.slots",
+                        source.inventorySlot() + 1, source.shulkerSlot() + 1));
+                details.add(Component.literal("×" + source.stack().getCount()));
+            }
+            if (hovered && source.storageView() == StorageView.SHULKERS) {
+                for (var box : cachedAllShulkers) {
+                    if (box.inventorySlot() != source.inventorySlot()) continue;
+                    int free = 27, room = 0;
+                    for (var s : box.contents()) {
+                        if (!s.isEmpty()) free--;
+                        if (ItemStack.isSameItemSameComponents(s, source.stack()))
+                            room += Math.max(0, s.getMaxStackSize() - s.getCount());
+                    }
+                    details.add(Component.translatable(
+                            "message.better-shulker-hud.room", free, room));
+                    break;
+                }
+            }
+            drawVanillaButton(graphics, gx + 1, y, width - 2, rowHeight - 1, hovered, true);
+            graphics.item(source.containerStack(), gx + 3,
+                    y + Math.max(0, (rowHeight - 16) / 2));
+            if (hovered) graphics.setTooltipForNextFrame(font, details,
+                    java.util.Optional.empty(), mouseX, mouseY, null);
+            String count = Component.translatable(
+                    "message.better-shulker-hud.source_picker.count",
+                    source.stack().getCount()).getString();
+            int countWidth = font.width(count);
+            int textX = gx + 22;
+            int countX = gx + width - 4 - countWidth;
+            int textY = y + Math.max(2, (rowHeight - 2 * font.lineHeight - 2) / 2);
+            graphics.text(font, pickerLabel(font, source.containerStack().getHoverName().getString(),
+                    countX - textX - 2), textX, textY, COLOR_TEXT, false);
+            if (countX >= textX) graphics.text(font, count, countX, textY, COLOR_TEXT, false);
+            if (rowHeight >= 24) {
+                String slots = ender ? Component.translatable("message.better-shulker-hud.source_picker.slot",
+                        source.shulkerSlot() + 1).getString() : Component.translatable(
+                        "message.better-shulker-hud.source_picker.slots",
+                        source.inventorySlot() + 1, source.shulkerSlot() + 1).getString();
+                if (font.width(slots) > width - 26)
+                    slots = (ender ? "" : (source.inventorySlot() + 1) + "/") + (source.shulkerSlot() + 1);
+                if (font.width(slots) <= width - 26) graphics.text(font, slots,
+                        textX, textY + font.lineHeight + 2, COLOR_TEXT_MUTED, false);
+            }
+        }
+
+        int rowsShown = Math.min(rows, selected.sources().size() - first);
+        int footerY = gy + height - 12;
+        boolean hasPrevious = sourcePickerPage > 0;
+        boolean hasNext = first + rowsShown < selected.sources().size();
+        drawVanillaButton(graphics, gx + 2, footerY, 16, 12,
+                hasPrevious && isSourcePickerPreviousHovered(mouseX, mouseY, leftPos, topPos, imageHeight),
+                hasPrevious);
+        graphics.text(font, "‹", gx + 7, footerY + 1,
+                hasPrevious ? COLOR_TEXT : COLOR_TEXT_MUTED, false);
+        drawVanillaButton(graphics, gx + width - 18, footerY, 16, 12,
+                hasNext && isSourcePickerNextHovered(mouseX, mouseY, leftPos, topPos, imageHeight),
+                hasNext);
+        graphics.text(font, "›", gx + width - 12, footerY + 1,
+                hasNext ? COLOR_TEXT : COLOR_TEXT_MUTED, false);
+        String page = (sourcePickerPage + 1) + " / "
+                + Math.max(1, (selected.sources().size() + rows - 1) / rows);
+        if (font.width(page) <= width - 38) graphics.text(font, page,
+                gx + (width - font.width(page)) / 2,
+                footerY + 2, COLOR_TEXT_MUTED, false);
     }
 
     public static void renderToggleButton(
@@ -1615,6 +1953,44 @@ public final class BundlePanelRenderer {
                 x + width - 1, y + height - 1, color);
     }
 
+    private static void showStockTooltip(GuiGraphicsExtractor graphics, Minecraft client, FlatItem item,
+                                         int mouseX, int mouseY) {
+        if (client.player == null) return;
+        var target = item.stack();
+        int loose = 0;
+        for (int i = 0; i < 36; i++) {
+            var stack = client.player.getInventory().getItem(i);
+            if (ItemStack.isSameItemSameComponents(stack, target)) loose += stack.getCount();
+        }
+        var lines = new ArrayList<>(net.minecraft.client.gui.screens.Screen.getTooltipFromItem(client, target));
+        String ender = StorageClientNetwork.isEnderChestAvailable() && StorageClientNetwork.isEnderLoaded()
+                ? Integer.toString(stock(getEnderFlatItems(), target)) : "—";
+        lines.add(Component.translatable("message.better-shulker-hud.stock", loose,
+                stock(cachedFlatItems, target), stock(cachedBundleFlatItems, target), ender));
+        lines.add(Component.translatable("message.better-shulker-hud.tools"));
+        graphics.setTooltipForNextFrame(client.font, lines, target.getTooltipImage(), mouseX, mouseY,
+                target.get(DataComponents.TOOLTIP_STYLE));
+    }
+
+    private static int stock(List<FlatItem> items, ItemStack target) {
+        for (var item : items)
+            if (ItemStack.isSameItemSameComponents(item.stack(), target)) return item.stack().getCount();
+        return 0;
+    }
+
+    private static String pickerLabel(Font font, String text, int width) {
+        if (font.width(text) <= width) return text;
+        int space = width - font.width("…");
+        if (space < 0) return "";
+        int end = 0;
+        while (end < text.length()) {
+            int next = text.offsetByCodePoints(end, 1);
+            if (font.width(text.substring(0, next)) > space) break;
+            end = next;
+        }
+        return text.substring(0, end) + "…";
+    }
+
     private static String fitTail(Font font, String text, int maxWidth) {
         if (font.width(text) <= maxWidth) return text;
         int start = 0;
@@ -1706,11 +2082,9 @@ public final class BundlePanelRenderer {
         List<ShulkerSlotEntry> all = getAllShulkers();
         int totalItems = 0;
         for (ShulkerSlotEntry entry : all) {
-            totalItems += entry.contents().stream().mapToInt(ItemStack::getCount).sum();
+            totalItems += (int) entry.contents().stream().filter(s -> !s.isEmpty()).count();
         }
-        // remaining weight → how many more "standard" items (weight 1/64) would fit
-        int capacity = all.size() * ShulkerContentsHelper.SHULKER_SIZE * 64;
+        int capacity = all.size() * ShulkerContentsHelper.SHULKER_SIZE;
         return new int[] { totalItems, capacity };
     }
 }
-

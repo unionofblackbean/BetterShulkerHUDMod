@@ -72,7 +72,7 @@
           "type": "object",
           "additionalProperties": { "type": "string", "minLength": 1 }
         },
-        "featureLevel": { "enum": ["2.0.x", "2.1.x", "2.2.x"] },
+        "featureLevel": { "enum": ["2.0.x", "2.1.x", "2.2.x", "2.3.x"] },
         "featureSummary": { "type": "string" },
         "maintenanceLevel": { "enum": ["active", "maintenance", "deprecated"] },
         "tests": {

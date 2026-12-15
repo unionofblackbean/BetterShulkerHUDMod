@@ -20,6 +20,8 @@ public final class LitematicaEasyPlaceCompat {
     private static Object easyPlaceMode;
     private static Method getBooleanValue;
     private static Method isHandling;
+    /** Null on Litematica builds that predate the EASY_PLACE_POST_REWRITE option. */
+    private static Object easyPlacePostRewrite;
     private static boolean replayInitialized;
     private static boolean replayAvailable;
     private static Method handleEasyPlaceWithMessage;
@@ -36,8 +38,9 @@ public final class LitematicaEasyPlaceCompat {
 
         try {
             boolean enabled = (boolean) getBooleanValue.invoke(easyPlaceMode);
+            boolean postRewrite = isPostRewriteEnabled();
             boolean handling = (boolean) isHandling.invoke(null);
-            return shouldBlockFallback(enabled, handling, true);
+            return shouldBlockFallback(enabled, handling, postRewrite, true);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             available = false;
             BetterBundleMod.LOGGER.warn(
@@ -69,7 +72,25 @@ public final class LitematicaEasyPlaceCompat {
 
     static boolean shouldBlockFallback(
             boolean easyPlaceEnabled, boolean easyPlaceHandling, boolean blockItem) {
-        return easyPlaceEnabled && !easyPlaceHandling && blockItem;
+        return shouldBlockFallback(easyPlaceEnabled, easyPlaceHandling, true, blockItem);
+    }
+
+    /**
+     * Litematica only intercepts right-clicks through EasyPlaceUtils while
+     * EASY_PLACE_POST_REWRITE is enabled; without that option {@code isHandling} stays
+     * permanently false. Cancelling the vanilla placement in that state does not stop the
+     * server (ServerboundUseItemOnPacket is always sent) - it only removes the client-side
+     * BlockItem.place call, which is what plays the placement sound and runs the local
+     * prediction. So the guard must mirror Litematica's own gate.
+     */
+    static boolean shouldBlockFallback(
+            boolean easyPlaceEnabled, boolean easyPlaceHandling, boolean postRewrite,
+            boolean blockItem) {
+        return easyPlaceEnabled && postRewrite && !easyPlaceHandling && blockItem;
+    }
+
+    private static boolean isPostRewriteEnabled() throws ReflectiveOperationException {
+        return easyPlacePostRewrite == null || (boolean) getBooleanValue.invoke(easyPlacePostRewrite);
     }
 
     static boolean shouldPreserveEmptyBucketSelection(
@@ -154,6 +175,14 @@ public final class LitematicaEasyPlaceCompat {
             Field easyPlaceModeField = genericConfigs.getField("EASY_PLACE_MODE");
             easyPlaceMode = easyPlaceModeField.get(null);
             getBooleanValue = easyPlaceMode.getClass().getMethod("getBooleanValue");
+            try {
+                easyPlacePostRewrite = genericConfigs.getField("EASY_PLACE_POST_REWRITE").get(null);
+            } catch (NoSuchFieldException ignored) {
+                easyPlacePostRewrite = null;
+                BetterBundleMod.LOGGER.warn(
+                        "Litematica EASY_PLACE_POST_REWRITE is unavailable; the easy-place "
+                                + "fallback guard stays conservative");
+            }
 
             Class<?> easyPlaceUtils = Class.forName(
                     "fi.dy.masa.litematica.util.EasyPlaceUtils");

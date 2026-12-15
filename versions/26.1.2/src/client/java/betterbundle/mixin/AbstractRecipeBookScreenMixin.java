@@ -72,6 +72,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        bettershulkerhud.gui.BundlePanelInteraction.cancelQuantity();
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         double mouseX = event.x();
         double mouseY = event.y();
@@ -106,6 +107,7 @@ public abstract class AbstractRecipeBookScreenMixin {
         if (BundlePanelRenderer.isEffectivelyVisible()) {
             BundleCategory cat = BundlePanelRenderer.getCategoryAt(mouseX, mouseY, self.leftPos, self.topPos, self.imageHeight);
             if (cat != null) {
+                BundlePanelRenderer.closeSourcePicker();
                 BundlePanelRenderer.playButtonClick();
                 BundlePanelRenderer.currentCategory = cat;
                 BundlePanelRenderer.searchQuery = "";
@@ -118,6 +120,7 @@ public abstract class AbstractRecipeBookScreenMixin {
         // Search bar click
         if (BundlePanelRenderer.isEffectivelyVisible()
                 && BundlePanelRenderer.isInsideSearchBar(mouseX, mouseY, self.leftPos, self.topPos, self.imageHeight)) {
+            BundlePanelRenderer.closeSourcePicker();
             BundlePanelRenderer.searchFocused = true;
             cir.setReturnValue(true);
             return;
@@ -153,6 +156,14 @@ public abstract class AbstractRecipeBookScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void onKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (bettershulkerhud.gui.BundlePanelInteraction.handleHudKey(event)) {
+            cir.setReturnValue(true);
+            return;
+        }
+        if (BundlePanelRenderer.onSourcePickerKeyPress(event.key())) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (BundlePanelRenderer.onSearchKeyPress(event.key(), event.modifiers())) {
             cir.setReturnValue(true);
         }

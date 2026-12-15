@@ -155,7 +155,7 @@
       "id": "26.1.1",
       "path": "versions/26.1.1",
       "minecraft": { "build": "26.1.1", "range": "26.1.1" },
-      "modVersion": "2.2.5-beta.3",
+      "modVersion": "2.3.0-alpha.4",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -168,8 +168,8 @@
         "jei": "29.4.0.23",
         "itemScroller": "0.31.0"
       },
-      "featureLevel": "2.2.x",
-      "featureSummary": "便携存储与 HUD 兼容修复",
+      "featureLevel": "2.3.x",
+      "featureSummary": "来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示",
       "maintenanceLevel": "active",
       "tests": {
         "clientGameTest": true,
@@ -179,16 +179,16 @@
         ]
       },
       "release": {
-        "status": "beta",
-        "artifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1.1.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1.1-sources.jar"
+        "status": "unreleased",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1.1.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1.1-sources.jar"
       }
     },
     {
       "id": "26.1",
       "path": "versions/26.1",
       "minecraft": { "build": "26.1", "range": "26.1" },
-      "modVersion": "2.2.5-beta.3",
+      "modVersion": "2.3.0-alpha.4",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -201,8 +201,8 @@
         "jei": "29.2.0.21",
         "itemScroller": "0.31.0"
       },
-      "featureLevel": "2.2.x",
-      "featureSummary": "便携存储与 HUD 兼容修复",
+      "featureLevel": "2.3.x",
+      "featureSummary": "来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示",
       "maintenanceLevel": "active",
       "tests": {
         "clientGameTest": true,
@@ -212,16 +212,16 @@
         ]
       },
       "release": {
-        "status": "beta",
-        "artifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1-sources.jar"
+        "status": "unreleased",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1-sources.jar"
       }
     },
     {
       "id": "26.1.2",
       "path": "versions/26.1.2",
       "minecraft": { "build": "26.1.2", "range": "26.1.2" },
-      "modVersion": "2.2.5-beta.3",
+      "modVersion": "2.3.0-alpha.4",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -234,8 +234,8 @@
         "jei": "29.21.0.66",
         "itemScroller": "0.31.0"
       },
-      "featureLevel": "2.2.x",
-      "featureSummary": "便携存储与 HUD 兼容修复",
+      "featureLevel": "2.3.x",
+      "featureSummary": "来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示",
       "maintenanceLevel": "active",
       "tests": {
         "clientGameTest": true,
@@ -245,16 +245,16 @@
         ]
       },
       "release": {
-        "status": "beta",
-        "artifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1.2.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.3+mc26.1.2-sources.jar"
+        "status": "unreleased",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1.2.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.1.2-sources.jar"
       }
     },
     {
       "id": "26.2",
       "path": "versions/26.2",
       "minecraft": { "build": "26.2", "range": ">=26.2 <26.3" },
-      "modVersion": "2.2.5-beta.3",
+      "modVersion": "2.3.0-alpha.4",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -267,8 +267,8 @@
         "jei": "30.15.0.118",
         "itemScroller": "0.32.1"
       },
-      "featureLevel": "2.2.x",
-      "featureSummary": "便携存储与 HUD 兼容修复",
+      "featureLevel": "2.3.x",
+      "featureSummary": "来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示",
       "maintenanceLevel": "active",
       "tests": {
         "clientGameTest": true,
@@ -279,16 +279,16 @@
         ]
       },
       "release": {
-        "status": "beta",
-        "artifact": "BetterShulkerHud-2.2.5-beta.3+mc26.2.x.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.3+mc26.2.x-sources.jar"
+        "status": "unreleased",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.2.x.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.2.x-sources.jar"
       }
     },
     {
       "id": "26.3",
       "path": "versions/26.3",
       "minecraft": { "build": "26.3", "range": ">=26.3 <26.4" },
-      "modVersion": "2.2.5-beta.3",
+      "modVersion": "2.3.0-alpha.4",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -301,8 +301,8 @@
         "jei": "31.9.0.61",
         "itemScroller": "unverified"
       },
-      "featureLevel": "2.2.x",
-      "featureSummary": "便携存储与 HUD 兼容修复（26.3 候选）",
+      "featureLevel": "2.3.x",
+      "featureSummary": "来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示",
       "maintenanceLevel": "active",
       "tests": {
         "clientGameTest": true,
@@ -313,9 +313,9 @@
         ]
       },
       "release": {
-        "status": "beta",
-        "artifact": "BetterShulkerHud-2.2.5-beta.3+mc26.3.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.3+mc26.3-sources.jar"
+        "status": "unreleased",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.3.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.4+mc26.3-sources.jar"
       }
     }
   ]

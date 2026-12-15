@@ -145,11 +145,11 @@ public final class BundleStorageAccess {
             insert(bundle, removed);
             return 0;
         }
-        PortableReturnTracker.remember(player, removed,
-                PortableReturnTracker.Kind.BUNDLE, bundle, inventorySlot, inserted);
         if (inserted < removed.getCount()) {
             insert(bundle, removed.copyWithCount(removed.getCount() - inserted));
         }
+        PortableReturnTracker.remember(player, removed,
+                PortableReturnTracker.Kind.BUNDLE, bundle, inventorySlot, inserted);
         return inserted;
     }
 
@@ -244,4 +244,3 @@ public final class BundleStorageAccess {
         StorageServerUtil.syncInventory(player);
     }
 }
-

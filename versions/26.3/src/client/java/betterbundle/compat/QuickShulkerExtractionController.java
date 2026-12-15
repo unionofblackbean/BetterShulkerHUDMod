@@ -169,7 +169,43 @@ public final class QuickShulkerExtractionController {
         BundlePanelRenderer.invalidateContentsCache();
     }
 
+    // A client cannot assign a persistent UUID to a vanilla box. Protect a whole
+    // colour/name group so moving, stacking or updating contents cannot unlock it.
+    private record BoxGroup(net.minecraft.world.item.Item type, String name) {
+        static BoxGroup of(ItemStack box) {
+            var name = box.get(DataComponents.CUSTOM_NAME);
+            return new BoxGroup(box.getItem(), name == null ? null : name.getString());
+        }
+    }
+    private static final java.util.Set<BoxGroup> protectedBoxes = new java.util.HashSet<>();
+
+    public static boolean hasProtectedBoxes() { return !protectedBoxes.isEmpty(); }
+
+    public static boolean isProtectedBox(ItemStack box) {
+        return hasProtectedBoxes() && ShulkerContentsHelper.isShulker(box)
+                && protectedBoxes.contains(BoxGroup.of(box));
+    }
+
+    public static void toggleBoxProtection(ItemStack box) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || !ShulkerContentsHelper.isShulker(box)) return;
+        if (shouldPreserveHudOrderOnScreenTransition()) {
+            player.sendOverlayMessage(Component.translatable("message.better-shulker-hud.lock_busy"));
+            return;
+        }
+        BoxGroup key = BoxGroup.of(box);
+        boolean locked = protectedBoxes.add(key);
+        if (!locked) protectedBoxes.remove(key);
+        organizeAvailabilityFingerprint = Long.MIN_VALUE;
+        player.sendOverlayMessage(Component.translatable(locked
+                ? "message.better-shulker-hud.lock_on" : "message.better-shulker-hud.lock_off",
+                box.getHoverName()));
+    }
+
     public static void clearWorldState() {
+        batch = null;
+        BundlePanelRenderer.clearSessionTools();
+        protectedBoxes.clear();
         diagnostic(activeDiagnosticOperationId(), "world-state-cleared");
         clearExtraction();
         clearCursorPickup();
@@ -206,9 +242,14 @@ public final class QuickShulkerExtractionController {
         BundlePanelRenderer.invalidateCache();
     }
 
+    private static boolean protectedOrigin(OriginRecord record) {
+        return hasProtectedBoxes() && protectedBoxes.contains(new BoxGroup(record.shulkerItem,
+                record.shulkerName == null ? null : record.shulkerName.getString()));
+    }
+
     public static boolean hasReturnableHistory() {
         return Configs.Features.RETURN_HISTORY.getBooleanValue()
-                && originRecords.stream().anyMatch(record -> record.remaining > 0);
+                && originRecords.stream().anyMatch(record -> record.remaining > 0 && !protectedOrigin(record));
     }
 
     public static boolean hasOriginFor(ItemStack stack) {
@@ -246,6 +287,68 @@ public final class QuickShulkerExtractionController {
         fingerprint = 31L * fingerprint + ItemStack.hashItemAndComponents(offhand);
         fingerprint = 31L * fingerprint + offhand.getCount();
         return 31L * fingerprint + inventory.getSelectedSlot();
+    }
+
+    private static InventoryBatch batch;
+    private static int batchDelay;
+
+    public static void requestBatch(ItemStack item, int amount, int target, boolean topUp) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.gameMode == null || target < -1 || target > 8
+                || !(client.gui.screen() instanceof InventoryScreen)
+                || client.player.containerMenu != client.player.inventoryMenu
+                || !client.player.containerMenu.getCarried().isEmpty()) return;
+        if (shouldPreserveHudOrderOnScreenTransition()) {
+            show(client, "message.better-shulker-hud.busy");
+            return;
+        }
+        if (!canUseShulkerBackend(client, nextDiagnosticOperationId())) return;
+        InventoryBatch plan = new InventoryBatch(client.player.getInventory());
+        if (topUp) plan.topUp();
+        else plan.plan(item, amount, target, false);
+        if (plan.total == 0 || (!topUp && target < 0 && plan.total != amount)) {
+            show(client, "message.better-shulker-hud.batch_unavailable", plan.total);
+            return;
+        }
+        batch = plan;
+        batchDelay = 0;
+        tickBatch(client);
+    }
+
+    private static void tickBatch(Minecraft client) {
+        if (client.player == null || client.gameMode == null
+                || !(client.gui.screen() instanceof InventoryScreen)
+                || client.player.containerMenu != client.player.inventoryMenu
+                || !client.player.containerMenu.getCarried().isEmpty()) {
+            batch = null;
+            return;
+        }
+        if (batchDelay-- > 0) return;
+        var move = batch.moves.getFirst();
+        Inventory inv = client.player.getInventory();
+        var box = inv.getItem(move.box());
+        int slot = resolveQuickShulkerSlot(client.player.inventoryMenu, inv, move.box());
+        if (slot < 0 || !ShulkerContentsHelper.isShulker(box) || isProtectedBox(box)
+                || box.getItem() != move.container().getItem()
+                || !Objects.equals(box.get(DataComponents.CUSTOM_NAME), move.container().get(DataComponents.CUSTOM_NAME))
+                || !ItemStack.matches(inv.getItem(move.destination()), move.before())) {
+            batch = null;
+            show(client, "message.better-shulker-hud.source_changed");
+            return;
+        }
+        if (!move.before().isEmpty() && !ItemStack.isSameItemSameComponents(move.before(), move.item()))
+            pendingLitematicaSwap = new PendingLitematicaSwap(move.destination(), move.before());
+        pendingExtraction = new PendingExtraction(move.box(), move.cell(), move.item(), false,
+                box.getItem(), box.get(DataComponents.CUSTOM_NAME), false, false, false,
+                move.destination(), move.amount(), move.before().getCount());
+        extractionOperationId = nextDiagnosticOperationId();
+        extractionMenuId = -1;
+        extractionWaitTicks = 0;
+        extractionCloseDelay = -1;
+        extractionExpectedSourceCount = -1;
+        extractionOpenSyncVersion = containerSyncVersion;
+        if (!openShulker(client, slot, extractionOperationId))
+            failExtraction(client, "message.better-shulker-hud.open_failed");
     }
 
     public static void request(BundlePanelRenderer.FlatItem item, boolean takeOne) {
@@ -617,6 +720,7 @@ public final class QuickShulkerExtractionController {
         if (Configs.Features.RETURN_HISTORY.getBooleanValue()) {
             originRecords.stream()
                     .filter(record -> record.remaining > 0
+                            && !protectedOrigin(record)
                             && !isOrganizeBlacklisted(record.prototype))
                     .forEach(returnQueue::addLast);
         }
@@ -778,7 +882,7 @@ public final class QuickShulkerExtractionController {
     }
 
     private static boolean isBusy() {
-        return pendingExtraction != null || pendingStore != null
+        return batch != null || pendingExtraction != null || pendingStore != null
                 || pendingCursorPickup != null
                 || pendingOffhandTransfer != null
                 || pendingBucketTransfer != null
@@ -888,6 +992,9 @@ public final class QuickShulkerExtractionController {
             return;
         } else if (organizeActive) {
             tickOrganize(client);
+            return;
+        } else if (batch != null) {
+            tickBatch(client);
             return;
         } else if (!queuedExtractions.isEmpty()) {
             tickQueuedExtraction(client);
@@ -1341,6 +1448,7 @@ public final class QuickShulkerExtractionController {
         MatchingTarget emptyTarget = null;
         for (int inventorySlot = 0; inventorySlot < 36; inventorySlot++) {
             ItemStack shulker = inventory.getItem(inventorySlot);
+            if (isProtectedBox(shulker)) continue;
             if (!ShulkerContentsHelper.isShulker(shulker)) continue;
 
             List<ItemStack> contents = ShulkerContentsHelper.getStacks(shulker);
@@ -1478,6 +1586,20 @@ public final class QuickShulkerExtractionController {
                 || stack.is(Items.LINGERING_POTION);
     }
 
+    public static void onManualDrop(int slot) {
+        if (slot == rememberedMainPotionSlot) clearRememberedMainPotion();
+        if (slot == rememberedMainSingleSlot) {
+            rememberedMainSingleItem = ItemStack.EMPTY;
+            rememberedMainSingleSlot = -1;
+            rememberedMainSingleLooseCount = 0;
+        }
+        if (slot == rememberedMainWaterBucketSlot) {
+            rememberedMainWaterBucket = ItemStack.EMPTY;
+            rememberedMainWaterBucketSlot = -1;
+            rememberedMainWaterBucketLooseCount = 0;
+        }
+    }
+
     private static void clearRememberedMainPotion() {
         rememberedMainPotion = ItemStack.EMPTY;
         rememberedMainPotionSlot = -1;
@@ -1590,9 +1712,10 @@ public final class QuickShulkerExtractionController {
                     && startMainHandRestock(client, rememberedMainPotion, selectedSlot, 0)) {
                 return true;
             }
-            if (mainHand.is(Items.GLASS_BOTTLE)) return false;
         }
-        if (isLowStack(mainHand)
+        // A returned bottle must not become the refill target or suppress offhand work.
+        if (!(mainHand.is(Items.GLASS_BOTTLE) && rememberedMainPotionSlot == selectedSlot
+                && !rememberedMainPotion.isEmpty()) && isLowStack(mainHand)
                 && startMainHandRestock(client, mainHand, selectedSlot, mainHand.getCount())) {
             return true;
         }
@@ -2085,6 +2208,7 @@ public final class QuickShulkerExtractionController {
         if (client.player == null || client.gameMode == null) {
             diagnostic(extractionOperationId,
                     "extraction-aborted reason=player-or-game-mode-missing");
+            batch = null;
             clearExtraction();
             return;
         }
@@ -2170,6 +2294,13 @@ public final class QuickShulkerExtractionController {
         }
 
         int before = sourceStack.getCount();
+        if (batch != null && (!menu.getCarried().isEmpty() || !source.mayPickup(client.player)
+                || !ItemStack.matches(sourceStack, batch.moves.getFirst().item())
+                || !ItemStack.matches(client.player.getInventory().getItem(pendingExtraction.targetInventorySlot()),
+                        batch.moves.getFirst().before()))) {
+            failExtraction(client, "message.better-shulker-hud.source_changed");
+            return;
+        }
         extractionMoveSyncVersion = containerSyncVersion;
         int directSwapAmount = -1;
         if (pendingLitematicaSwap != null) {
@@ -2277,7 +2408,7 @@ public final class QuickShulkerExtractionController {
                     moved, amount,
                     menu.getSlot(pendingExtraction.shulkerSlot()).getItem().getCount(),
                     menu.getCarried().getCount());
-            if (moved != amount) {
+            if (moved != amount || (batch != null && !menu.getCarried().isEmpty())) {
                 failExtraction(client, targetError);
                 return;
             }
@@ -2375,10 +2506,6 @@ public final class QuickShulkerExtractionController {
         }
         extractionExpectedSourceCount = before - moved;
         extractionMovedItemCount = moved;
-        if (moved > 0 && !pendingExtraction.handRestock()
-                && !(extractionToOffhand && extractionOffhandBackground)) {
-            recordExtraction(menu, pendingExtraction, moved);
-        }
         extractionCloseDelay = 0;
         extractionWaitTicks = 0;
     }
@@ -3107,13 +3234,18 @@ public final class QuickShulkerExtractionController {
     private static StoreTarget findStoreTarget(
             Inventory inventory, ItemStack prototype, int amount) {
         StoreTarget emptyTarget = null;
+        StoreTarget matchingBox = null;
         for (int inventorySlot = 0; inventorySlot < 36; inventorySlot++) {
             ItemStack shulker = inventory.getItem(inventorySlot);
+            if (isProtectedBox(shulker)) continue;
             if (!ShulkerContentsHelper.isShulker(shulker)) continue;
 
             List<ItemStack> contents = ShulkerContentsHelper.getStacks(shulker);
+            boolean contains = false;
+            StoreTarget free = null;
             for (int shulkerSlot = 0; shulkerSlot < contents.size(); shulkerSlot++) {
                 ItemStack current = contents.get(shulkerSlot);
+                if (ItemStack.isSameItemSameComponents(current, prototype)) contains = true;
                 if (!current.isEmpty()
                         && ItemStack.isSameItemSameComponents(current, prototype)
                         && current.getMaxStackSize() - current.getCount() >= amount) {
@@ -3121,15 +3253,17 @@ public final class QuickShulkerExtractionController {
                             inventorySlot, shulkerSlot, shulker.getItem(),
                             shulker.get(DataComponents.CUSTOM_NAME));
                 }
-                if (current.isEmpty() && emptyTarget == null
+                if (current.isEmpty() && free == null
                         && prototype.getMaxStackSize() >= amount) {
-                    emptyTarget = new StoreTarget(
+                    free = new StoreTarget(
                             inventorySlot, shulkerSlot, shulker.getItem(),
                             shulker.get(DataComponents.CUSTOM_NAME));
                 }
             }
+            if (emptyTarget == null) emptyTarget = free;
+            if (contains && matchingBox == null) matchingBox = free;
         }
-        return emptyTarget;
+        return matchingBox != null ? matchingBox : emptyTarget;
     }
 
     private static StoreTarget findClearanceStoreTarget(
@@ -3141,6 +3275,7 @@ public final class QuickShulkerExtractionController {
                 if (pass == 1 && inventorySlot == preferredTargetInventorySlot) continue;
 
                 ItemStack shulker = inventory.getItem(inventorySlot);
+                if (isProtectedBox(shulker)) continue;
                 if (!ShulkerContentsHelper.isShulker(shulker)) continue;
                 List<ItemStack> contents = ShulkerContentsHelper.getStacks(shulker);
                 int totalCapacity = 0;
@@ -3352,7 +3487,7 @@ public final class QuickShulkerExtractionController {
 
     private static boolean isOriginShulkerBasicIdentity(
             ItemStack shulker, OriginRecord record) {
-        return ShulkerContentsHelper.isShulker(shulker)
+        return ShulkerContentsHelper.isShulker(shulker) && !isProtectedBox(shulker)
                 && shulker.getItem() == record.shulkerItem
                 && Objects.equals(shulker.get(DataComponents.CUSTOM_NAME), record.shulkerName);
     }
@@ -3564,6 +3699,7 @@ public final class QuickShulkerExtractionController {
         ItemStack requested = item.stack().copyWithCount(1);
         for (int inventorySlot = 0; inventorySlot < 36; inventorySlot++) {
             ItemStack shulker = inventory.getItem(inventorySlot);
+            if (isProtectedBox(shulker)) continue;
             if (!ShulkerContentsHelper.isShulker(shulker)) continue;
             List<ItemStack> contents = ShulkerContentsHelper.getStacks(shulker);
             for (int shulkerSlot = 0; shulkerSlot < contents.size(); shulkerSlot++) {
@@ -3662,6 +3798,7 @@ public final class QuickShulkerExtractionController {
     }
 
     private static void failExtraction(Minecraft client, String messageKey) {
+        batch = null;
         boolean handRestock = pendingExtraction != null && pendingExtraction.handRestock();
         boolean automaticRestock = handRestock
                 || (extractionToOffhand && extractionOffhandBackground);
@@ -3690,6 +3827,30 @@ public final class QuickShulkerExtractionController {
     }
 
     private static void closeAfterExtraction(Minecraft client) {
+        boolean batchMove = batch != null;
+        if (batchMove) {
+            var step = batch.moves.getFirst();
+            int prior = pendingLitematicaSwap == null ? step.before().getCount() : 0;
+            if (extractionMovedItemCount != step.amount() || client.player == null
+                    || !ItemStack.matches(client.player.getInventory().getItem(step.destination()),
+                    step.item().copyWithCount(prior + step.amount()))) {
+                failExtraction(client, "message.better-shulker-hud.source_changed");
+                return;
+            }
+            batch.completed += extractionMovedItemCount;
+            batch.moves.removeFirst();
+            batchDelay = 2;
+            if (batch.moves.isEmpty()) {
+                show(client, "message.better-shulker-hud.batch_done", batch.completed);
+                batch = null;
+            }
+        }
+        if (pendingExtraction != null && extractionMovedItemCount > 0 && !pendingExtraction.handRestock()
+                && !(extractionToOffhand && extractionOffhandBackground)
+                && client.player != null && client.player.containerMenu instanceof ShulkerBoxMenu confirmedMenu) {
+            recordExtraction(confirmedMenu, pendingExtraction, extractionMovedItemCount);
+            if (!pendingExtraction.litematicaRestock()) BundlePanelRenderer.noteRecent(pendingExtraction.expectedStack());
+        }
         PendingExtraction completedExtraction = pendingExtraction;
         ItemStack selected = pendingLitematicaSelection;
         long completedOperationId = extractionOperationId;
@@ -3711,7 +3872,7 @@ public final class QuickShulkerExtractionController {
         int emptyBucketDestinationBaseline = extractionEmptyBucketDestinationBaseline;
         ItemStack returnedContainer = extractionReturnedContainer.copy();
         boolean background = litematicaRestock || handRestock || offhandBackground;
-        boolean continuedInOpenMenu = !background && !cursorPickup && !offhandTransfer
+        boolean continuedInOpenMenu = !batchMove && !background && !cursorPickup && !offhandTransfer
                 && client.player != null
                 && client.player.containerMenu instanceof ShulkerBoxMenu menu
                 && continueQueuedExtractionInCurrentMenu(

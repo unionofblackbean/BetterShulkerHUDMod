@@ -16,6 +16,7 @@ import java.util.List;
 public final class BundlePanelInteraction {
     private static int lastExtractDragCell = -1;
     private static int lastExtractDragButton = -1;
+    private static boolean suppressExtractDragUntilRelease;
 
     private BundlePanelInteraction() {}
 
@@ -59,21 +60,134 @@ public final class BundlePanelInteraction {
         return index < items.size() ? items.get(index) : null;
     }
 
+    private static BundlePanelRenderer.FlatItem quantityItem;
+    private static Object quantityScreen;
+    private static String digits = "";
+
+    public static void cancelQuantity() {
+        quantityItem = null;
+        quantityScreen = null;
+        digits = "";
+    }
+
+    public static boolean editingQuantity() {
+        if (quantityItem != null && (Minecraft.getInstance().gui.screen() != quantityScreen
+                || !BundlePanelRenderer.hasRenderablePanel())) cancelQuantity();
+        return quantityItem != null;
+    }
+
+    public static String quantityText() { return "× " + digits + "_"; }
+
+    public static boolean handleHudKey(net.minecraft.client.input.KeyEvent event) {
+        if (editingQuantity()) {
+            int key = event.key();
+            if (key == GLFW.GLFW_KEY_ESCAPE) cancelQuantity();
+            else if (key == GLFW.GLFW_KEY_BACKSPACE && !digits.isEmpty())
+                digits = digits.substring(0, digits.length() - 1);
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                var item = quantityItem;
+                int count = digits.isEmpty() ? 0 : Integer.parseInt(digits);
+                cancelQuantity();
+                if (count > 0) QuickShulkerExtractionController.requestBatch(item.stack(), count, -1, false);
+            }
+            return true;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen screen)
+                || BundlePanelRenderer.searchFocused || BundlePanelRenderer.isSourcePickerOpen()
+                || event.modifiers() != 0 || !screen.getMenu().getCarried().isEmpty()
+                || !BundlePanelRenderer.hasRenderablePanel()) return false;
+        for (int i = 0; i < 9; i++) {
+            if (!mc.options.keyHotbarSlots[i].matches(event)) continue;
+            var item = getClickedItem(mc.mouseHandler.getScaledXPos(mc.getWindow()),
+                    mc.mouseHandler.getScaledYPos(mc.getWindow()), screen.leftPos, screen.topPos, screen.imageHeight);
+            if (item == null || item.storageView() != StorageView.SHULKERS) return false;
+            QuickShulkerExtractionController.requestBatch(item.stack(), item.stack().getMaxStackSize(), i, false);
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean quantityChar(int codepoint) {
+        if (!editingQuantity()) return false;
+        if (codepoint >= '0' && codepoint <= '9' && digits.length() < 6) digits += (char) codepoint;
+        return true;
+    }
+
     public static boolean handlePanelClick(
             double mouseX, double mouseY, int button, int modifiers,
             int leftPos, int topPos, int imageHeight) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT
-                && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return false;
+                && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                && button != GLFW.GLFW_MOUSE_BUTTON_MIDDLE) return false;
 
         resetDrag();
+        cancelQuantity();
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return true;
         if (!client.player.containerMenu.getCarried().isEmpty()) {
+            if (BundlePanelRenderer.isSourcePickerOpen()) {
+                suppressExtractDragUntilRelease =
+                        button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
+                BundlePanelRenderer.closeSourcePicker();
+            }
+            return true;
+        }
+
+        if (BundlePanelRenderer.isSourcePickerOpen()) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                suppressExtractDragUntilRelease = true;
+            }
+            if (BundlePanelRenderer.isSourcePickerCloseHovered(
+                    mouseX, mouseY, leftPos, topPos, imageHeight)
+                    || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
+                BundlePanelRenderer.closeSourcePicker();
+                BundlePanelRenderer.playButtonClick();
+                return true;
+            }
+            if (BundlePanelRenderer.isSourcePickerPreviousHovered(
+                    mouseX, mouseY, leftPos, topPos, imageHeight)) {
+                BundlePanelRenderer.changeSourcePickerPage(
+                        -1, leftPos, topPos, imageHeight);
+                BundlePanelRenderer.playButtonClick();
+                return true;
+            }
+            if (BundlePanelRenderer.isSourcePickerNextHovered(
+                    mouseX, mouseY, leftPos, topPos, imageHeight)) {
+                BundlePanelRenderer.changeSourcePickerPage(
+                        1, leftPos, topPos, imageHeight);
+                BundlePanelRenderer.playButtonClick();
+                return true;
+            }
+            int sourceIndex = BundlePanelRenderer.sourcePickerRowAt(
+                    mouseX, mouseY, leftPos, topPos, imageHeight);
+            if (sourceIndex >= 0
+                    && (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
+                    || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
+                BundlePanelRenderer.FlatItem item = BundlePanelRenderer.getSourcePickerItem();
+                BundlePanelRenderer.ItemSource source =
+                        BundlePanelRenderer.getSourcePickerSources().get(sourceIndex);
+                boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+                BundlePanelRenderer.closeSourcePicker();
+                return extractFromSource(item, source, !shift,
+                        button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            }
+            if (BundlePanelRenderer.isSourcePickerInside(
+                    mouseX, mouseY, leftPos, topPos, imageHeight)) {
+                BundlePanelRenderer.closeSourcePicker();
+                return true;
+            }
+            BundlePanelRenderer.closeSourcePicker();
             return true;
         }
 
         if (BundlePanelRenderer.isReturnButtonHovered(
                 mouseX, mouseY, leftPos, topPos, imageHeight)) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                    && BundlePanelRenderer.getStorageView() == StorageView.SHULKERS) {
+                QuickShulkerExtractionController.requestBatch(ItemStack.EMPTY, 0, -1, true);
+                return true;
+            }
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                     && BundlePanelRenderer.getStorageView() == StorageView.SHULKERS
                     && QuickShulkerExtractionController.canOrganizeInventory()) {
@@ -88,6 +202,24 @@ public final class BundlePanelInteraction {
         BundlePanelRenderer.FlatItem clicked = getClickedItem(
                 mouseX, mouseY, leftPos, topPos, imageHeight);
         if (clicked == null) return true;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+            BundlePanelRenderer.toggleFavorite(clicked.stack());
+            return true;
+        }
+        if (clicked.storageView() == StorageView.SHULKERS && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
+                && (modifiers & GLFW.GLFW_MOD_ALT) != 0
+                && client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
+            quantityItem = clicked;
+            quantityScreen = client.gui.screen();
+            BundlePanelRenderer.searchFocused = false;
+            suppressExtractDragUntilRelease = true;
+            return true;
+        }
+
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
+            BundlePanelRenderer.openSourcePicker(clicked);
+            return true;
+        }
 
         boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
         boolean handled = extract(
@@ -107,6 +239,8 @@ public final class BundlePanelInteraction {
                 || !isInsideGrid(mouseX, mouseY, leftPos, topPos, imageHeight)) {
             return false;
         }
+        if (suppressExtractDragUntilRelease) return true;
+        if (BundlePanelRenderer.isSourcePickerOpen()) return true;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !client.player.containerMenu.getCarried().isEmpty()) {
             return true;
@@ -129,21 +263,50 @@ public final class BundlePanelInteraction {
     public static void resetDrag() {
         lastExtractDragCell = -1;
         lastExtractDragButton = -1;
+        suppressExtractDragUntilRelease = false;
     }
 
     private static boolean extract(
             BundlePanelRenderer.FlatItem item, boolean oneItem,
             boolean toCursor, boolean silentIfMissing) {
         if (item == null || item.sources().isEmpty()) return false;
-        BundlePanelRenderer.ItemSource source = item.sources().getFirst();
+        if (!oneItem && !toCursor && !silentIfMissing && item.storageView() == StorageView.SHULKERS
+                && item.sources().size() > 1 && Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                && !QuickShulkerExtractionController.shouldPreserveHudOrderOnScreenTransition()) {
+            int available = item.sources().stream()
+                    .filter(s -> !QuickShulkerExtractionController.isProtectedBox(s.containerStack()))
+                    .mapToInt(s -> s.stack().getCount()).sum();
+            QuickShulkerExtractionController.requestBatch(item.stack(),
+                    Math.min(available, item.stack().getMaxStackSize()), -1, false);
+            return true;
+        }
+        return extractFromSource(item, item.sources().getFirst(),
+                oneItem, toCursor, silentIfMissing);
+    }
+
+    private static boolean extractFromSource(
+            BundlePanelRenderer.FlatItem item,
+            BundlePanelRenderer.ItemSource source,
+            boolean oneItem, boolean toCursor) {
+        return extractFromSource(item, source, oneItem, toCursor, false);
+    }
+
+    private static boolean extractFromSource(
+            BundlePanelRenderer.FlatItem item,
+            BundlePanelRenderer.ItemSource source,
+            boolean oneItem, boolean toCursor, boolean silentIfMissing) {
+        if (item == null || source == null) return false;
+        BundlePanelRenderer.FlatItem selectedSource = new BundlePanelRenderer.FlatItem(
+                source.stack().copy(), List.of(source));
         return switch (item.storageView()) {
             case SHULKERS -> {
                 if (toCursor) {
-                    QuickShulkerExtractionController.requestToCursor(item);
+                    QuickShulkerExtractionController.requestToCursor(selectedSource);
                 } else if (silentIfMissing) {
-                    QuickShulkerExtractionController.requestFromItemScroller(item, !oneItem);
+                    QuickShulkerExtractionController.requestFromItemScroller(
+                            selectedSource, !oneItem);
                 } else {
-                    QuickShulkerExtractionController.request(item, oneItem);
+                    QuickShulkerExtractionController.request(selectedSource, oneItem);
                 }
                 yield true;
             }
@@ -218,6 +381,11 @@ public final class BundlePanelInteraction {
         if (scrollDelta == 0.0
                 || !BundlePanelRenderer.isMouseOverScrollBar(
                 mouseX, mouseY, leftPos, topPos, imageHeight)) return false;
+        if (BundlePanelRenderer.isSourcePickerOpen()) {
+            BundlePanelRenderer.changeSourcePickerPage(
+                    scrollDelta > 0 ? -1 : 1, leftPos, topPos, imageHeight);
+            return true;
+        }
         BundlePanelRenderer.scrollBy(scrollDelta > 0 ? -1 : 1);
         return true;
     }
@@ -227,6 +395,7 @@ public final class BundlePanelInteraction {
             int leftPos, int topPos, int imageHeight) {
         if (!BundlePanelRenderer.isEffectivelyVisible()
                 || !isInsideGrid(mouseX, mouseY, leftPos, topPos, imageHeight)) return false;
+        if (BundlePanelRenderer.isSourcePickerOpen()) return true;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !client.player.containerMenu.getCarried().isEmpty()) {
             return true;
@@ -241,6 +410,8 @@ public final class BundlePanelInteraction {
     public static boolean handleTakeToOffhand(
             double mouseX, double mouseY,
             int leftPos, int topPos, int imageHeight) {
+        if (BundlePanelRenderer.searchFocused || editingQuantity() || !BundlePanelRenderer.hasRenderablePanel()) return false;
+        if (BundlePanelRenderer.isSourcePickerOpen()) return true;
         if (!BundlePanelRenderer.isEffectivelyVisible()) return false;
         BundlePanelRenderer.FlatItem hovered = getClickedItem(
                 mouseX, mouseY, leftPos, topPos, imageHeight);
@@ -253,6 +424,8 @@ public final class BundlePanelInteraction {
     private static boolean isInsideGrid(
             double mouseX, double mouseY,
             int leftPos, int topPos, int imageHeight) {
+        if (BundlePanelRenderer.isSourcePickerInside(
+                mouseX, mouseY, leftPos, topPos, imageHeight)) return true;
         if (!BundlePanelRenderer.hasRenderablePanel()) return false;
         int panelX = BundlePanelRenderer.panelX(leftPos);
         int gx = gridX(leftPos);

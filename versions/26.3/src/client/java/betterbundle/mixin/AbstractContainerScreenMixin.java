@@ -33,6 +33,26 @@ public abstract class AbstractContainerScreenMixin {
         }
         double mouseX = event.x();
         double mouseY = event.y();
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                && BundlePanelRenderer.isEffectivelyVisible()
+                && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE
+                && (event.modifiers() & com.mojang.blaze3d.platform.InputConstants.MOD_ALT) != 0
+                && screen.getMenu().getCarried().isEmpty() && hoveredSlot != null
+                && hoveredSlot.container instanceof net.minecraft.world.entity.player.Inventory
+                && hoveredSlot.getContainerSlot() >= 0 && hoveredSlot.getContainerSlot() < 36
+                && bettershulkerhud.util.ShulkerContentsHelper.isShulker(hoveredSlot.getItem())
+                && mouseX >= screen.leftPos + hoveredSlot.x && mouseX < screen.leftPos + hoveredSlot.x + 16
+                && mouseY >= screen.topPos + hoveredSlot.y && mouseY < screen.topPos + hoveredSlot.y + 16) {
+            QuickShulkerExtractionController.toggleBoxProtection(hoveredSlot.getItem());
+            cir.setReturnValue(true);
+            return;
+        }
+
+        if (BundlePanelRenderer.isSourcePickerOpen()
+                && !BundlePanelRenderer.isSourcePickerInside(
+                mouseX, mouseY, screen.leftPos, screen.topPos, screen.imageHeight)) {
+            BundlePanelRenderer.closeSourcePicker();
+        }
 
         if (BundlePanelRenderer.handleScrollBarClick(
                 mouseX, mouseY, event.button(),
@@ -75,6 +95,7 @@ public abstract class AbstractContainerScreenMixin {
                 BundleCategory category = BundlePanelRenderer.getCategoryAt(
                         mouseX, mouseY, screen.leftPos, screen.topPos, screen.imageHeight);
                 if (category != null) {
+                    BundlePanelRenderer.closeSourcePicker();
                     BundlePanelRenderer.playButtonClick();
                     BundlePanelRenderer.currentCategory = category;
                     BundlePanelRenderer.searchQuery = "";
@@ -87,6 +108,7 @@ public abstract class AbstractContainerScreenMixin {
             if (BundlePanelRenderer.isEffectivelyVisible()
                     && BundlePanelRenderer.isInsideSearchBar(
                     mouseX, mouseY, screen.leftPos, screen.topPos, screen.imageHeight)) {
+                BundlePanelRenderer.closeSourcePicker();
                 BundlePanelRenderer.searchFocused = true;
                 cir.setReturnValue(true);
                 return;
@@ -172,6 +194,14 @@ public abstract class AbstractContainerScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void onKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+        if (bettershulkerhud.gui.BundlePanelInteraction.handleHudKey(event)) {
+            cir.setReturnValue(true);
+            return;
+        }
+        if (BundlePanelRenderer.onSourcePickerKeyPress(event.key())) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (QuickShulkerExtractionController.isCursorTransferInProgress()) {
             cir.setReturnValue(true);
             return;
