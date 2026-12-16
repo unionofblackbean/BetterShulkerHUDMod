@@ -86,6 +86,9 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
 
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitFor(client -> client.player != null);
+            if (FabricLoader.getInstance().isModLoaded("litematica")) {
+                LitematicaPlacementSoundTest.verify(context, singleplayer);
+            }
             // World-load config handlers can reload disk settings after the pre-world setup.
             context.runOnClient(client -> {
                 Configs.Features.AUTO_RESTOCK.setBooleanValue(true);
