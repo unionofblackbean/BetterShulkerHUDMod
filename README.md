@@ -1,6 +1,8 @@
 # Better Shulker HUD
 
-**MC 26.x · Mod 2.3.0-alpha.4 · 源码预览** — [同步内容与操作指南](GUIDE-26x-alpha4.md)
+**MC 26.x · Mod 2.3.0-alpha.5 · 源码预览** — [同步内容与操作指南](GUIDE-26x-alpha4.md)
+
+本次移除 HUD 对原版方块放置预测的拦截，让 Litematica 决定是否接管，修复原版路径漏放本地音效的问题。音效待游戏内确认。
 
 本分支从 2.2.5-beta.3 维护线同步，配方书仅提示缺料，不含 ux.3 的自动合成供料。五个版本均已在本地编译，尚未游戏内验收。仅 26.1.1 保留单击轻松放置回放。
 
@@ -14,7 +16,7 @@ Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理�
 
 每个 `versions/` 子目录都是可独立构建的完整 Gradle 工程。JAR 必须与 Minecraft 版本完全匹配，不能跨版本混用。
 
-版本号始终成对标注，例如 `Minecraft 26.2.x / Mod 2.3.0-alpha.4`。单独出现的 `26.2.x` 是 Minecraft 游戏版本，`2.3.0-alpha.4` 是 Better Shulker HUD 自身的 Mod 版本。JAR 使用 `BetterShulkerHud-<Mod版本>+mc<Minecraft版本>.jar`，例如 `BetterShulkerHud-2.3.0-alpha.4+mc26.2.x.jar`。
+版本号始终成对标注，例如 `Minecraft 26.2.x / Mod 2.3.0-alpha.5`。单独出现的 `26.2.x` 是 Minecraft 游戏版本，`2.3.0-alpha.5` 是 Better Shulker HUD 自身的 Mod 版本。JAR 使用 `BetterShulkerHud-<Mod版本>+mc<Minecraft版本>.jar`，例如 `BetterShulkerHud-2.3.0-alpha.5+mc26.2.x.jar`。
 
 Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护；默认 CI、批量构建和回归测试只覆盖五条 26.x 源码线。仍可用 `Build-Version.ps1 -Id <旧版本>` 或 `Build-All.ps1 -Id <旧版本>` 显式构建历史源码，但不代表恢复支持。
 
@@ -26,11 +28,11 @@ Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护
 | `>=1.21.6 <=1.21.8` | `2.1.2` | 2.1.x（Issue #6 渲染层级修复，待人工验收） | `deprecated` | 21 | [`versions/1.21.8`](versions/1.21.8) |
 | `>=1.21.9 <=1.21.10` | `2.1.3` | 完整 2.1.x | `deprecated` | 21 | [`versions/1.21.10`](versions/1.21.10) |
 | `1.21.11` | `2.0.6` | 稳定 2.0.x | `deprecated` | 21 | [`versions/1.21.11`](versions/1.21.11) |
-| `26.1.1` | `2.3.0-alpha.4` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.1`](versions/26.1.1) |
-| `26.1` | `2.3.0-alpha.4` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1`](versions/26.1) |
-| `26.1.2` | `2.3.0-alpha.4` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.2`](versions/26.1.2) |
-| `>=26.2 <26.3` | `2.3.0-alpha.4` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.2`](versions/26.2) |
-| `>=26.3 <26.4` | `2.3.0-alpha.4` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.3`](versions/26.3) |
+| `26.1.1` | `2.3.0-alpha.5` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.1`](versions/26.1.1) |
+| `26.1` | `2.3.0-alpha.5` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1`](versions/26.1) |
+| `26.1.2` | `2.3.0-alpha.5` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.2`](versions/26.1.2) |
+| `>=26.2 <26.3` | `2.3.0-alpha.5` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.2`](versions/26.2) |
+| `>=26.3 <26.4` | `2.3.0-alpha.5` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.3`](versions/26.3) |
 <!-- generated:maintained-versions:end -->
 
 详细差异见 [VERSION_MATRIX.md](VERSION_MATRIX.md)，更新记录见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。

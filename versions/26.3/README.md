@@ -1,4 +1,4 @@
-# Better Shulker HUD 2.3.0-alpha.4 for Minecraft 26.3
+# Better Shulker HUD 2.3.0-alpha.5 for Minecraft 26.3
 
 [简体中文](#简体中文) | [English](#english)
 

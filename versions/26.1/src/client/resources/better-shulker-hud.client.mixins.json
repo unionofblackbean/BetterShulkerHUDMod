@@ -13,8 +13,7 @@
         "ClientPacketListenerMixin",
         "ItemScrollerInputHandlerMixin",
         "MinecraftScreenMixin",
-        "LitematicaInventoryUtilsMixin",
-        "MultiPlayerGameModeMixin"
+        "LitematicaInventoryUtilsMixin"
     ],
     "injectors": {
         "defaultRequire": 1
