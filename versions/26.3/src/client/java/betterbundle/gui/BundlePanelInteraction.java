@@ -61,40 +61,36 @@ public final class BundlePanelInteraction {
     }
 
     private static BundlePanelRenderer.FlatItem quantityItem;
-    private static Object quantityScreen;
     private static String digits = "";
 
-    public static void cancelQuantity() {
+    static void clearQuantity() {
         quantityItem = null;
-        quantityScreen = null;
         digits = "";
     }
 
     public static boolean editingQuantity() {
-        if (quantityItem != null && (Minecraft.getInstance().gui.screen() != quantityScreen
-                || !BundlePanelRenderer.hasRenderablePanel())) cancelQuantity();
         return quantityItem != null;
     }
 
-    public static String quantityText() { return "× " + digits + "_"; }
+    public static String quantityText() { return "× " + digits; }
 
     public static boolean handleHudKey(net.minecraft.client.input.KeyEvent event) {
         if (editingQuantity()) {
             int key = event.key();
-            if (key == InputConstants.KEY_ESCAPE) cancelQuantity();
+            if (key == InputConstants.KEY_ESCAPE) HudTextInput.blur();
             else if (key == InputConstants.KEY_BACKSPACE && !digits.isEmpty())
                 digits = digits.substring(0, digits.length() - 1);
             else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 var item = quantityItem;
                 int count = digits.isEmpty() ? 0 : Integer.parseInt(digits);
-                cancelQuantity();
+                HudTextInput.blur();
                 if (count > 0) QuickShulkerExtractionController.requestBatch(item.stack(), count, -1, false);
             }
             return true;
         }
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen screen)
-                || BundlePanelRenderer.searchFocused || BundlePanelRenderer.isSourcePickerOpen()
+                || HudTextInput.active() || BundlePanelRenderer.isSourcePickerOpen()
                 || (event.modifiers() & (InputConstants.MOD_SHIFT | InputConstants.MOD_CONTROL
                         | InputConstants.MOD_ALT | InputConstants.MOD_SUPER)) != 0
                 || !screen.getMenu().getCarried().isEmpty()
@@ -124,7 +120,7 @@ public final class BundlePanelInteraction {
                 && button != InputConstants.MOUSE_BUTTON_MIDDLE) return false;
 
         resetDrag();
-        cancelQuantity();
+        HudTextInput.blur();
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return true;
         if (!client.player.containerMenu.getCarried().isEmpty()) {
@@ -210,10 +206,9 @@ public final class BundlePanelInteraction {
         }
         if (clicked.storageView() == StorageView.SHULKERS && button == InputConstants.MOUSE_BUTTON_LEFT
                 && (modifiers & InputConstants.MOD_ALT) != 0
-                && client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
+                && client.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inventory) {
+            HudTextInput.focus(inventory);
             quantityItem = clicked;
-            quantityScreen = client.gui.screen();
-            BundlePanelRenderer.searchFocused = false;
             suppressExtractDragUntilRelease = true;
             return true;
         }
@@ -412,7 +407,7 @@ public final class BundlePanelInteraction {
     public static boolean handleTakeToOffhand(
             double mouseX, double mouseY,
             int leftPos, int topPos, int imageHeight) {
-        if (BundlePanelRenderer.searchFocused || editingQuantity() || !BundlePanelRenderer.hasRenderablePanel()) return false;
+        if (HudTextInput.active() || !BundlePanelRenderer.hasRenderablePanel()) return false;
         if (BundlePanelRenderer.isSourcePickerOpen()) return true;
         if (!BundlePanelRenderer.isEffectivelyVisible()) return false;
         BundlePanelRenderer.FlatItem hovered = getClickedItem(

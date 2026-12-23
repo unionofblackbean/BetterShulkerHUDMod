@@ -11,7 +11,7 @@ import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.input.CharacterEvent;
+import bettershulkerhud.gui.HudTextInput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -72,7 +72,7 @@ public abstract class AbstractRecipeBookScreenMixin {
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void onMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        bettershulkerhud.gui.BundlePanelInteraction.cancelQuantity();
+        HudTextInput.blur();
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         double mouseX = event.x();
         double mouseY = event.y();
@@ -121,12 +121,11 @@ public abstract class AbstractRecipeBookScreenMixin {
         if (BundlePanelRenderer.isEffectivelyVisible()
                 && BundlePanelRenderer.isInsideSearchBar(mouseX, mouseY, self.leftPos, self.topPos, self.imageHeight)) {
             BundlePanelRenderer.closeSourcePicker();
-            BundlePanelRenderer.searchFocused = true;
+            HudTextInput.focus(self);
             cir.setReturnValue(true);
             return;
         }
 
-        BundlePanelRenderer.searchFocused = false;
     }
 
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
@@ -143,13 +142,6 @@ public abstract class AbstractRecipeBookScreenMixin {
         }
         if (BundlePanelRenderer.handleToggleButtonDrag(
                 event.x(), event.y(), event.button())) {
-            cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
-    private void onCharTyped(CharacterEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (BundlePanelRenderer.onCharTyped(event.codepoint())) {
             cir.setReturnValue(true);
         }
     }

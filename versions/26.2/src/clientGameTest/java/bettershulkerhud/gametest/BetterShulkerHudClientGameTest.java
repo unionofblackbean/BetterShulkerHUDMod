@@ -4,6 +4,12 @@ import bettershulkerhud.config.Configs;
 import bettershulkerhud.compat.QuickShulkerExtractionController;
 import bettershulkerhud.compat.StorageClientNetwork;
 import bettershulkerhud.gui.BundlePanelRenderer;
+import bettershulkerhud.gui.BundlePanelInteraction;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.input.PreeditEvent;
 import bettershulkerhud.core.HudOverlayLayout;
 import bettershulkerhud.gui.StorageView;
 import bettershulkerhud.server.EnderChestStorageAccess;
@@ -96,6 +102,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
                 testItemScrollerHudWheel(context, singleplayer);
             }
             testHudToggleButtonDrag(context);
+            testHudTextInput(context, singleplayer);
             testRecipeBookCoexistsWithHud(context, singleplayer);
         }
         LOGGER.info("BSH_CLIENT_GAMETEST_SUCCESS profile={}", profile);
@@ -289,6 +296,63 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
             BundlePanelRenderer.resetToggleButtonInteraction();
         });
         context.setScreen(() -> null);
+    }
+
+    private static void testHudTextInput(ClientGameTestContext context, TestSingleplayerContext world) {
+        setInventory(world, inventory -> {
+            inventory.setItem(0, shulkerWith(Items.DIAMOND, 8));
+            inventory.setItem(1, shulkerWith(Items.STONE, 8));
+        });
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyInventory);
+        context.waitForScreen(InventoryScreen.class);
+        context.waitFor(client -> BundlePanelRenderer.hasRenderablePanel());
+        context.runOnClient(client -> {
+            var screen = (InventoryScreen) client.gui.screen();
+            BundlePanelRenderer.selectStorageView(StorageView.SHULKERS);
+            BundlePanelRenderer.searchQuery = "";
+            var left = new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0);
+            var search = new MouseButtonEvent(BundlePanelRenderer.panelX(screen.leftPos) + 24,
+                    BundlePanelRenderer.panelY(screen.topPos, screen.imageHeight) + 10, left);
+            screen.mouseClicked(search, false);
+            assertTrue(screen.getFocused() != null && screen.getFocused().isFocused(),
+                    "search needs a real text input owner");
+            "diamond".codePoints().forEach(cp -> screen.charTyped(new CharacterEvent(cp)));
+            var hits = BundlePanelRenderer.getVisibleItems();
+            assertTrue("diamond".equals(BundlePanelRenderer.searchQuery) && hits.size() == 1
+                    && hits.getFirst().stack().is(Items.DIAMOND), "filter committed text exactly once");
+            assertTrue(screen.preeditUpdated(new PreeditEvent("zuan", 4, java.util.List.of("zuan"), 0))
+                    && "diamond".equals(BundlePanelRenderer.searchQuery), "do not filter on IME composition");
+            screen.preeditUpdated(null);
+            screen.charTyped(new CharacterEvent('钻'));
+            assertTrue("diamond钻".equals(BundlePanelRenderer.searchQuery), "accept committed Chinese");
+            screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_BACKSPACE, 0, 0));
+            screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+            assertTrue(screen.getFocused() == null && "diamond".equals(BundlePanelRenderer.searchQuery),
+                    "Enter keeps filter and releases keyboard");
+            screen.mouseClicked(search, false);
+            screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+            assertTrue(BundlePanelRenderer.searchQuery.isEmpty() && screen.getFocused() == null,
+                    "Escape clears filter and releases keyboard");
+            screen.mouseClicked(search, false);
+            var toggle = new MouseButtonEvent(BundlePanelRenderer.toggleX(screen.leftPos, screen.imageWidth) + 10,
+                    BundlePanelRenderer.toggleY(screen.topPos) + 10, left);
+            screen.mouseClicked(toggle, false);
+            assertTrue(!BundlePanelRenderer.isEffectivelyVisible() && screen.getFocused() == null
+                    && !BundlePanelRenderer.onSearchKeyPress(GLFW.GLFW_KEY_E, 0),
+                    "hidden search must not swallow the inventory key");
+            screen.charTyped(new CharacterEvent('e'));
+            assertTrue(BundlePanelRenderer.searchQuery.isEmpty(), "hidden HUD must ignore characters");
+            screen.mouseClicked(toggle, false);
+            screen.mouseClicked(new MouseButtonEvent(BundlePanelRenderer.gridX(screen.leftPos) + 6,
+                    BundlePanelRenderer.gridY(screen.topPos, screen.imageHeight) + 6,
+                    new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_MOD_ALT)), false);
+            "4x2".codePoints().forEach(cp -> screen.charTyped(new CharacterEvent(cp)));
+            assertTrue("× 42".equals(BundlePanelInteraction.quantityText()), "quantity accepts digits only");
+        });
+        context.setScreen(() -> null);
+        context.runOnClient(client -> assertTrue(!BundlePanelInteraction.editingQuantity()
+                && !BundlePanelRenderer.onSearchKeyPress(GLFW.GLFW_KEY_E, 0), "release input on close"));
     }
 
     private static void testRecipeBookCoexistsWithHud(
@@ -489,7 +553,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
         context.waitTicks(5);
 
         context.runOnClient(client -> QuickShulkerExtractionController
-                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK), null));
+                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK)));
         context.waitFor(client -> client.player != null
                 && client.player.getInventory().getSelectedItem().is(Items.GRASS_BLOCK)
                 && client.player.getInventory().getSelectedItem().getCount() == 64

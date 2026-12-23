@@ -106,7 +106,6 @@ public final class BundlePanelRenderer {
     private static double toggleButtonDragOffsetX;
     private static double toggleButtonDragOffsetY;
     public static String searchQuery = "";
-    public static boolean searchFocused = false;
     private static int searchCursorTick = 0;
     private static long highlightedSlots;
     private static FlatItem sourcePickerItem;
@@ -523,7 +522,7 @@ public final class BundlePanelRenderer {
         if (item == null || item.sources().isEmpty()) return false;
         sourcePickerItem = item;
         sourcePickerPage = 0;
-        searchFocused = false;
+        HudTextInput.blur();
         playButtonClick();
         return true;
     }
@@ -649,7 +648,7 @@ public final class BundlePanelRenderer {
         sortCachedStorageItems();
         storageView = selected;
         scrollOffset = 0;
-        searchFocused = false;
+        HudTextInput.blur();
         cachedVisibleItems = List.of();
         cachedStorageView = null;
         if (selected == StorageView.ENDER_CHEST) {
@@ -824,7 +823,7 @@ public final class BundlePanelRenderer {
 
     public static void clearSessionTools() {
         recent.clear();
-        BundlePanelInteraction.cancelQuantity();
+        HudTextInput.blur();
     }
 
     public static List<FlatItem> filterItems(List<FlatItem> items, String query) {
@@ -1145,7 +1144,7 @@ public final class BundlePanelRenderer {
         return hasAnyPortableStorage();
     }
     public static void toggleVisible() {
-        BundlePanelInteraction.cancelQuantity();
+        HudTextInput.blur();
         closeSourcePicker();
         Configs.Features.HUD_ENABLED.setBooleanValue(
                 !Configs.Features.HUD_ENABLED.getBooleanValue());
@@ -1382,7 +1381,7 @@ public final class BundlePanelRenderer {
 
     public static boolean onCharTyped(int codepoint) {
         if (BundlePanelInteraction.quantityChar(codepoint)) return true;
-        if (!searchFocused) return false;
+        if (!HudTextInput.active()) return false;
         if (Character.isValidCodePoint(codepoint)
                 && !Character.isISOControl(codepoint)) {
             if (searchQuery.codePointCount(0, searchQuery.length()) < 128)
@@ -1393,7 +1392,7 @@ public final class BundlePanelRenderer {
     }
 
     public static boolean onSearchKeyPress(int key, int modifiers) {
-        if (!searchFocused) return false;
+        if (!HudTextInput.active()) return false;
         if (key == GLFW.GLFW_KEY_BACKSPACE) {
             if (!searchQuery.isEmpty()) {
                 searchQuery = searchQuery.substring(0, searchQuery.offsetByCodePoints(searchQuery.length(), -1));
@@ -1401,10 +1400,10 @@ public final class BundlePanelRenderer {
             }
             return true;
         } else if (key == GLFW.GLFW_KEY_ESCAPE) {
-            searchQuery = ""; searchFocused = false; scrollOffset = 0;
+            searchQuery = ""; HudTextInput.blur(); scrollOffset = 0;
             return true;
         } else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            searchFocused = false;
+            HudTextInput.blur();
             return true;
         }
 
@@ -1445,7 +1444,7 @@ public final class BundlePanelRenderer {
 
     public static void render(GuiGraphicsExtractor graphics, int leftPos, int topPos, int imageHeight, int mouseX, int mouseY) {
         highlightedSlots = 0;
-        if (!hasRenderablePanel()) { scrollOffset = 0; return; }
+        if (!hasRenderablePanel()) { HudTextInput.blur(); scrollOffset = 0; return; }
         selectFirstAvailableStorageView();
         if (storageView == StorageView.ENDER_CHEST
                 && !StorageClientNetwork.isEnderLoaded()
@@ -1597,30 +1596,24 @@ public final class BundlePanelRenderer {
             int sbx = searchBarX(leftPos);
             int sby = panelY + 3;
             int sbw = searchBarWidth(leftPos);
-            boolean active = searchFocused || BundlePanelInteraction.editingQuantity();
+            boolean active = HudTextInput.active();
             drawInputField(graphics, sbx, sby, sbw, SEARCH_BAR_HEIGHT, active);
             int textY = sby + (SEARCH_BAR_HEIGHT - font.lineHeight) / 2;
-            if (BundlePanelInteraction.editingQuantity()) {
-                graphics.text(font, fitTail(font, BundlePanelInteraction.quantityText(), sbw - 8),
-                        sbx + 4, textY, COLOR_TEXT, false);
-            } else if (searchQuery.isEmpty() && !searchFocused) {
+            if (searchQuery.isEmpty() && !active) {
                 String placeholder = Component.translatable(
                         "message.better-shulker-hud.search").getString();
                 graphics.text(font, fitTail(font, placeholder, sbw - 7),
                         sbx + 4, textY, COLOR_TEXT_MUTED, false);
-            } else if (searchQuery.isEmpty()) {
-                searchCursorTick = (searchCursorTick + 1) % 40;
-                if (searchCursorTick < 20) {
-                    graphics.fill(sbx + 4, textY, sbx + 5,
-                            textY + font.lineHeight, COLOR_TEXT);
-                }
-            } else if (!searchQuery.isEmpty()) {
-                String shown = fitTail(font, searchQuery, sbw - 8);
+            } else {
+                String shown = fitTail(font, BundlePanelInteraction.editingQuantity()
+                        ? BundlePanelInteraction.quantityText() : searchQuery, sbw - 9);
                 graphics.text(font, shown, sbx + 4, textY, COLOR_TEXT, false);
-                searchCursorTick = (searchCursorTick + 1) % 40;
-                if (searchFocused && searchCursorTick < 20) {
+                if (active) {
                     int cursorX = sbx + 4 + font.width(shown);
-                    graphics.fill(cursorX, textY, cursorX + 1, textY + font.lineHeight, COLOR_TEXT);
+                    HudTextInput.positionCaret(graphics, cursorX, textY, font.lineHeight + 1);
+                    searchCursorTick = (searchCursorTick + 1) % 40;
+                    if (searchCursorTick < 20)
+                        graphics.fill(cursorX, textY, cursorX + 1, textY + font.lineHeight, COLOR_TEXT);
                 }
             }
         }

@@ -4,6 +4,11 @@ import bettershulkerhud.config.Configs;
 import bettershulkerhud.compat.QuickShulkerExtractionController;
 import bettershulkerhud.compat.StorageClientNetwork;
 import bettershulkerhud.gui.BundlePanelRenderer;
+import bettershulkerhud.gui.BundlePanelInteraction;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.input.KeyEvent;
+import org.lwjgl.sdl.SDLKeyboard;
 import bettershulkerhud.core.HudOverlayLayout;
 import bettershulkerhud.gui.StorageView;
 import bettershulkerhud.server.EnderChestStorageAccess;
@@ -96,6 +101,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
                 testItemScrollerHudWheel(context, singleplayer);
             }
             testHudToggleButtonDrag(context);
+            testHudTextInput(context, singleplayer);
             testRecipeBookCoexistsWithHud(context, singleplayer);
         }
         LOGGER.info("BSH_CLIENT_GAMETEST_SUCCESS profile={}", profile);
@@ -289,6 +295,51 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
             BundlePanelRenderer.resetToggleButtonInteraction();
         });
         context.setScreen(() -> null);
+    }
+
+    private static void testHudTextInput(ClientGameTestContext context, TestSingleplayerContext world) {
+        setInventory(world, inventory -> {
+            inventory.setItem(0, shulkerWith(Items.DIAMOND, 8));
+            inventory.setItem(1, shulkerWith(Items.STONE, 8));
+        });
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyInventory);
+        context.waitForScreen(InventoryScreen.class);
+        context.waitFor(client -> BundlePanelRenderer.hasRenderablePanel());
+        context.runOnClient(client -> {
+            var screen = (InventoryScreen) client.gui.screen();
+            long window = client.getWindow().handle();
+            int x = BundlePanelRenderer.panelX(screen.leftPos) + 24;
+            int y = BundlePanelRenderer.panelY(screen.topPos, screen.imageHeight) + 10;
+            var click = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            screen.mouseClicked(click, false);
+            assertTrue(screen.isInputCaptured() && SDLKeyboard.SDL_TextInputActive(window),
+                    "clicking HUD search must activate SDL, not only draw a caret");
+            client.keyboardHandler.textInput(window, "diamond");
+            var hits = BundlePanelRenderer.getVisibleItems();
+            assertTrue("diamond".equals(BundlePanelRenderer.searchQuery) && hits.size() == 1
+                    && hits.getFirst().stack().is(Items.DIAMOND), "filter the committed text exactly once");
+            client.keyboardHandler.textInput(window, "钻");
+            assertTrue("diamond钻".equals(BundlePanelRenderer.searchQuery), "accept committed IME text");
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0));
+            assertTrue("diamond".equals(BundlePanelRenderer.searchQuery), "remove one character");
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+            assertTrue(!SDLKeyboard.SDL_TextInputActive(window)
+                    && "diamond".equals(BundlePanelRenderer.searchQuery), "Enter keeps filter and releases SDL");
+            screen.mouseClicked(click, false);
+            screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+            assertTrue(BundlePanelRenderer.searchQuery.isEmpty() && !screen.isInputCaptured(),
+                    "Escape clears filter and releases focus");
+            screen.mouseClicked(new MouseButtonEvent(BundlePanelRenderer.gridX(screen.leftPos) + 6,
+                    BundlePanelRenderer.gridY(screen.topPos, screen.imageHeight) + 6,
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOD_ALT)), false);
+            assertTrue(SDLKeyboard.SDL_TextInputActive(window), "quantity needs SDL text input too");
+            client.keyboardHandler.textInput(window, "4x2");
+            assertTrue("× 42".equals(BundlePanelInteraction.quantityText()), "accept digits only");
+        });
+        context.setScreen(() -> null);
+        context.runOnClient(client -> assertTrue(!BundlePanelInteraction.editingQuantity()
+                && !SDLKeyboard.SDL_TextInputActive(client.getWindow().handle()), "release input on close"));
     }
 
     private static void testRecipeBookCoexistsWithHud(
@@ -489,7 +540,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
         context.waitTicks(5);
 
         context.runOnClient(client -> QuickShulkerExtractionController
-                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK), null));
+                .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK)));
         context.waitFor(client -> client.player != null
                 && client.player.getInventory().getSelectedItem().is(Items.GRASS_BLOCK)
                 && client.player.getInventory().getSelectedItem().getCount() == 64

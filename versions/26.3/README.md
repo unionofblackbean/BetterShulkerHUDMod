@@ -1,4 +1,6 @@
-# Better Shulker HUD 2.3.0-alpha.5 for Minecraft 26.3
+# Better Shulker HUD 2.3.0-alpha.6 for Minecraft 26.3
+
+26.3 专项修正：搜索和定量取货使用原版文本焦点及 SDL 输入，跟随光标显示输入法预编辑文本。点击其他区域、收起 HUD 或切换界面时释放焦点。
 
 [简体中文](#简体中文) | [English](#english)
 

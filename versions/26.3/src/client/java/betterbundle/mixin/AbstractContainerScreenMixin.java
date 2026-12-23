@@ -6,6 +6,7 @@ import bettershulkerhud.event.InventoryDragStoreController;
 import bettershulkerhud.gui.BundleCategory;
 import bettershulkerhud.gui.BundlePanelInteraction;
 import bettershulkerhud.gui.BundlePanelRenderer;
+import bettershulkerhud.gui.HudTextInput;
 import bettershulkerhud.gui.StorageView;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
@@ -27,6 +28,7 @@ public abstract class AbstractContainerScreenMixin {
             MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
         if (screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) return;
+        HudTextInput.blur();
         if (QuickShulkerExtractionController.isCursorTransferInProgress()) {
             cir.setReturnValue(true);
             return;
@@ -109,11 +111,10 @@ public abstract class AbstractContainerScreenMixin {
                     && BundlePanelRenderer.isInsideSearchBar(
                     mouseX, mouseY, screen.leftPos, screen.topPos, screen.imageHeight)) {
                 BundlePanelRenderer.closeSourcePicker();
-                BundlePanelRenderer.searchFocused = true;
+                HudTextInput.focus(screen);
                 cir.setReturnValue(true);
                 return;
             }
-            BundlePanelRenderer.searchFocused = false;
         }
 
         if (!BundlePanelRenderer.isEffectivelyVisible()) return;

@@ -9,3 +9,4 @@ accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScr
 
 accessible class net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen
 accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen recipeBookComponent Lnet/minecraft/client/gui/screens/recipebook/RecipeBookComponent;
+accessible field net/minecraft/client/gui/screens/recipebook/RecipeBookComponent searchBox Lnet/minecraft/client/gui/components/EditBox;

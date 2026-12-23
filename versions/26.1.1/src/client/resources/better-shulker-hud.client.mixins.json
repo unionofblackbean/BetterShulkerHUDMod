@@ -9,7 +9,6 @@
         "PlayerInventoryScreenMixin",
         "AbstractContainerScreenMixin",
         "AbstractRecipeBookScreenMixin",
-        "ContainerEventHandlerMixin",
         "ClientPacketListenerMixin",
         "ItemScrollerInputHandlerMixin",
         "MinecraftScreenMixin",

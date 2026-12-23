@@ -9,7 +9,6 @@
         "PlayerInventoryScreenMixin",
         "AbstractContainerScreenMixin",
         "AbstractRecipeBookScreenMixin",
-        "ContainerEventHandlerMixin",
         "ClientPacketListenerMixin",
         "GuiScreenMixin",
         "ItemScrollerInputHandlerMixin",
