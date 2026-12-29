@@ -12,11 +12,14 @@ final class InventoryBatch {
                 int destination, ItemStack before) {}
     final ArrayDeque<Move> moves = new ArrayDeque<>();
     int total, completed;
+    boolean blockedByRules;
+    private final InventoryItemRules clearance;
     private final ItemStack[] slots = new ItemStack[36];
     private final ItemStack[] boxes = new ItemStack[36];
     private final List<List<ItemStack>> contents = new java.util.ArrayList<>();
 
     InventoryBatch(Inventory inventory) {
+        clearance = InventoryItemRules.clearance(inventory);
         for (int i = 0; i < 36; i++) {
             slots[i] = inventory.getItem(i).copy();
             boxes[i] = slots[i];
@@ -49,6 +52,10 @@ final class InventoryBatch {
                     ItemStack before = slots[dest];
                     boolean swap = !before.isEmpty() && !ItemStack.isSameItemSameComponents(before, source);
                     if (swap && (automatic || source.getCount() > count)) return;
+                    if (swap && !clearance.allows(before)) {
+                        blockedByRules = true;
+                        return;
+                    }
                     int capacity = source.getMaxStackSize() - (swap ? 0 : before.getCount());
                     int n = Math.min(count, Math.min(capacity, source.getCount()));
                     if (n <= 0 || moves.size() >= 256) return;

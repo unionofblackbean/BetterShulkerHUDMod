@@ -185,8 +185,7 @@ public final class BundlePanelInteraction {
                 return true;
             }
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
-                    && BundlePanelRenderer.getStorageView() == StorageView.SHULKERS
-                    && QuickShulkerExtractionController.canOrganizeInventory()) {
+                    && BundlePanelRenderer.getStorageView() == StorageView.SHULKERS) {
                 BundlePanelRenderer.playButtonClick();
                 QuickShulkerExtractionController.requestReturnAll();
             }
@@ -235,6 +234,9 @@ public final class BundlePanelInteraction {
             return false;
         }
         if (suppressExtractDragUntilRelease) return true;
+        // Only a press on a real item starts a sweep. A drag from search, blank
+        // panel space or an inventory slot must never turn into an extraction.
+        if (lastExtractDragButton != button || lastExtractDragCell < 0) return false;
         if (BundlePanelRenderer.isSourcePickerOpen()) return true;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !client.player.containerMenu.getCarried().isEmpty()) {
@@ -276,23 +278,24 @@ public final class BundlePanelInteraction {
             return true;
         }
         return extractFromSource(item, item.sources().getFirst(),
-                oneItem, toCursor, silentIfMissing);
+                oneItem, toCursor, silentIfMissing, false);
     }
 
     private static boolean extractFromSource(
             BundlePanelRenderer.FlatItem item,
             BundlePanelRenderer.ItemSource source,
             boolean oneItem, boolean toCursor) {
-        return extractFromSource(item, source, oneItem, toCursor, false);
+        return extractFromSource(item, source, oneItem, toCursor, false, true);
     }
 
     private static boolean extractFromSource(
             BundlePanelRenderer.FlatItem item,
             BundlePanelRenderer.ItemSource source,
-            boolean oneItem, boolean toCursor, boolean silentIfMissing) {
+            boolean oneItem, boolean toCursor, boolean silentIfMissing, boolean exactSource) {
         if (item == null || source == null) return false;
-        BundlePanelRenderer.FlatItem selectedSource = new BundlePanelRenderer.FlatItem(
-                source.stack().copy(), List.of(source));
+        BundlePanelRenderer.FlatItem selectedSource = exactSource
+                ? BundlePanelRenderer.FlatItem.fromPicker(source)
+                : new BundlePanelRenderer.FlatItem(source.stack().copy(), List.of(source));
         return switch (item.storageView()) {
             case SHULKERS -> {
                 if (toCursor) {

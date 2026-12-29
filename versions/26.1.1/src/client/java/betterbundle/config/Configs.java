@@ -237,6 +237,9 @@ public final class Configs implements IConfigHandler {
 
     @Override
     public void onConfigsChanged() {
+        // The string-list editor sends this notification directly; the parent
+        // settings screen may never receive a close event for that edit.
+        saveToFile();
         BundlePanelRenderer.invalidateCache();
     }
 }

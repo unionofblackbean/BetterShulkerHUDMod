@@ -1,10 +1,14 @@
-# Better Shulker HUD 2.3.0-alpha.6 for Minecraft 26.1.2
+# Better Shulker HUD 2.3.0-alpha.7 for Minecraft 26.1.2
+
+**alpha.7** · [操作指南](../../GUIDE-26x-alpha4.md) · 腾位黑白名单也适用于数字键换出和满包投影交换；滑翔中保护烟花与鞘翅。修复名单保存、指定来源排队及拖动误取。
+
+Clearance rules also apply to hotbar and full-inventory supply swaps. Rockets and gliders are protected during flight. List edits persist, queued picks respect the selected box, and dragging from outside an item no longer starts extraction.
 
 [简体中文](#简体中文) | [English](#english)
 
 ## 简体中文
 
-Better Shulker HUD 是 Minecraft 26.1.x Fabric 客户端物品管理模组。2.3.0-alpha.6 针对 Minecraft 26.1.2 构建，使用 MaLiLib 提供与 Tweakeroo 一致的原生配置界面，并通过 QuickShulker 或 AxShulkers 服务端后端完成真实物品转移。
+Better Shulker HUD 是 Minecraft 26.1.x Fabric 客户端物品管理模组。2.3.0-alpha.7 针对 Minecraft 26.1.2 构建，使用 MaLiLib 提供与 Tweakeroo 一致的原生配置界面，并通过 QuickShulker 或 AxShulkers 服务端后端完成真实物品转移。
 
 作者：`BF_skt`
 
@@ -46,7 +50,7 @@ HUD 设计与交互方式参考了 zeroowo24 的 BetterBundleHUD；本项目针�
 - HUD 使用背包指纹、哈希聚合和搜索结果缓存，背包未变化时不重复解析潜影盒。
 - 安装 Litematica 后，轻松放置缺少目标方块时会从随身潜影盒取出可容纳的数量，并自动选中该方块。补块会解析明确的背包目标槽并执行精确移动，不再依赖可能无响应的快速移动。
 - Litematica 补块会预先检查背包容量；部分容量只取可容纳数量，背包满载时复用安全腾位逻辑并在后台继续，无法腾位时立即提示而不再等待容器超时。
-- 当背包和目标潜影盒都没有空位时，常规腾位失败后会把当前手中整组物品与目标潜影盒槽位整组交换；交换校验物品、数量、槽位限制、光标和服务端状态，不修改 Litematica 投影或 Easy Place 根本逻辑。
+- 当背包和目标潜影盒都没有空位时，常规腾位失败且腾位名单与滑翔保护均允许时，会把当前手中整组物品与目标潜影盒槽位整组交换；交换校验物品、数量、槽位限制、光标和服务端状态，不修改 Litematica 投影或 Easy Place 根本逻辑。
 - 当前主手的可堆叠物品低于设定阈值时，自动从随身潜影盒补充组件完全相同的物品。使用水桶后，模组会先把当前槽的空桶安全移到背包其他位置，再从潜影盒补回水桶；不会继续补空桶。
 - 支持带原版死亡保护组件的单件物品自动补货，包括不死图腾；主手和副手分别跟踪，失败后会保留记忆并重试。
 - 副手自动补货可单独关闭。鼠标悬停 HUD 物品时按 `F` 可安全拿到副手；副手已有不同物品时会与空背包暂存槽交换。按键可在 MaLiLib 设置界面修改，未悬停 HUD 物品时不会拦截原版 `F` 行为。
@@ -68,7 +72,7 @@ $env:JAVA_HOME='Java 25 路径'
 
 ## English
 
-Better Shulker HUD is a Fabric client inventory manager for Minecraft 26.1.x. Version 2.3.0-alpha.6 targets Minecraft 26.1.2. It uses MaLiLib for the native configuration UI and either QuickShulker or an AxShulkers server backend for authoritative item transfers.
+Better Shulker HUD is a Fabric client inventory manager for Minecraft 26.1.x. Version 2.3.0-alpha.7 targets Minecraft 26.1.2. It uses MaLiLib for the native configuration UI and either QuickShulker or an AxShulkers server backend for authoritative item transfers.
 
 Author: `BF_skt`
 
@@ -109,7 +113,7 @@ The HUD design and interaction model reference BetterBundleHUD by zeroowo24. Thi
 - Caches shulker scans, hash-based aggregation, and filtered search results using an inventory fingerprint.
 - With Litematica installed, an Easy Place pick that lacks its target block extracts the amount the inventory can accept and selects it. Restocking resolves a concrete player slot and performs an exact transfer instead of relying on a potentially inert quick move.
 - Litematica restocking checks capacity before opening the shulker, supports partial capacity, reuses safe full-inventory clearance in the background, and fails immediately when no slot can be freed instead of waiting for a container timeout.
-- When both the inventory and target shulker are full, the final fallback exchanges the complete selected hotbar stack with the target shulker slot after normal clearance fails. The transaction validates item components, counts, slot rules, cursor state, and server synchronization without changing Litematica projection or Easy Place rules.
+- When both the inventory and target shulker are full, the final fallback exchanges the complete selected hotbar stack with the target shulker slot after normal clearance fails and the clearance list and flight safeguards permit a swap. The transaction validates item components, counts, slot rules, cursor state, and server synchronization without changing Litematica projection or Easy Place rules.
 - Automatically refills a low, stackable main-hand item from an identical stack in a carried shulker. After using a water bucket, it safely moves the empty bucket elsewhere in the inventory and restores a water bucket from a carried shulker instead of restocking empty buckets.
 - Refills consumed single-stack items with the vanilla death-protection component, including Totems of Undying. Main-hand and offhand memories remain available for retries after a failed transfer.
 - Offhand automatic restocking has a separate toggle. Press configurable `F` while hovering a HUD item to move it safely to the offhand. A different existing offhand item is exchanged into an empty inventory staging slot; outside a HUD item, the hotkey does not consume vanilla `F` behavior.

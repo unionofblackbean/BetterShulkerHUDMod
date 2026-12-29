@@ -1,4 +1,8 @@
-# Better Shulker HUD 2.3.0-alpha.6 for Minecraft 26.3
+# Better Shulker HUD 2.3.0-alpha.7 for Minecraft 26.3
+
+**alpha.7** · [操作指南](../../GUIDE-26x-alpha4.md) · 腾位黑白名单也适用于数字键换出和满包投影交换；滑翔中保护烟花与鞘翅。修复名单保存、指定来源排队及拖动误取。
+
+Clearance rules also apply to hotbar and full-inventory supply swaps. Rockets and gliders are protected during flight. List edits persist, queued picks respect the selected box, and dragging from outside an item no longer starts extraction.
 
 26.3 专项修正：搜索和定量取货使用原版文本焦点及 SDL 输入，跟随光标显示输入法预编辑文本。点击其他区域、收起 HUD 或切换界面时释放焦点。
 
@@ -18,7 +22,7 @@ Better Shulker HUD 是 Minecraft 26.3 Fabric 客户端物品管理模组。它�
 - 支持主手和副手自动补货、水桶补水桶、单件不死图腾补货，以及副手物品安全交换。
 - 支持 QuickShulker `3.1.1-26.3` 和 AxShulkers 服务端插件后端。
 - 可选兼容 Litematica 轻松放置补货、REI、JEI、ModernUI 和 CozyUI+ 资源包。
-- 当背包和目标潜影盒都没有空位时，Litematica 补块会在常规腾位失败后，把当前手中整组物品与目标潜影盒槽位直接交换；不修改投影识别和 Easy Place 根本判定。
+- 当背包和目标潜影盒都没有空位时，Litematica 补块会在常规腾位失败且腾位名单与滑翔保护均允许时，把当前手中整组物品与目标潜影盒槽位直接交换；不修改投影识别和 Easy Place 根本判定。
 - HUD 开关只在玩家背包显示，可与配方书共存，并支持首次按住直接拖动、自动避让槽位、完成和重置位置。
 - 使用 MaLiLib 原生设置界面配置功能、快捷键、HUD 布局和诊断日志。
 
@@ -74,7 +78,7 @@ Better Shulker HUD is a Fabric client inventory manager for Minecraft 26.3. It a
 - Single-item, stack, cursor, queued extraction, drag-store, source return, and matching-item organization workflows.
 - Main-hand and offhand restocking, water-bucket replacement, single-item Totem restocking, and safe offhand swapping.
 - Optional Litematica Easy Place restocking, Item Scroller HUD wheel transfers (26.3 compatibility unverified), REI, JEI, ModernUI, and CozyUI+ resource-pack compatibility.
-- When both the inventory and source shulker are full, version 2.2.5-beta.1 can exchange the complete selected hotbar stack with the requested shulker slot after normal clearance fails, without altering Litematica projection matching or core Easy Place rules.
+- When both the inventory and source shulker are full, version 2.2.5-beta.1 can exchange the complete selected hotbar stack with the requested shulker slot after normal clearance fails and the clearance list and flight safeguards permit a swap, without altering Litematica projection matching or core Easy Place rules.
 - A player-inventory-only HUD toggle that coexists with the recipe book and supports immediate drag positioning.
 - Native MaLiLib configuration, hotkeys, layout controls, and diagnostic logging.
 

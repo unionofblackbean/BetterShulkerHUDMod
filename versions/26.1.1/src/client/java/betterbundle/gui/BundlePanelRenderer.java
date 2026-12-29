@@ -431,7 +431,16 @@ public final class BundlePanelRenderer {
         }
     }
 
-    public record FlatItem(ItemStack stack, List<ItemSource> sources) {
+    public record FlatItem(ItemStack stack, List<ItemSource> sources, boolean exactSource) {
+        public FlatItem(ItemStack stack, List<ItemSource> sources) {
+            this(stack, sources, false);
+        }
+
+        /** A row explicitly chosen by the player is not an aggregate request. */
+        public static FlatItem fromPicker(ItemSource source) {
+            return new FlatItem(source.stack().copy(), List.of(source), true);
+        }
+
         public int inventorySlot() { return sources.get(0).inventorySlot(); }
         public int shulkerSlot() { return sources.get(0).shulkerSlot(); }
         public StorageView storageView() { return sources.get(0).storageView(); }

@@ -155,7 +155,7 @@
       "id": "26.1.1",
       "path": "versions/26.1.1",
       "minecraft": { "build": "26.1.1", "range": "26.1.1" },
-      "modVersion": "2.3.0-alpha.6",
+      "modVersion": "2.3.0-alpha.7",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -179,16 +179,16 @@
         ]
       },
       "release": {
-        "status": "unreleased",
-        "artifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1.1.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1.1-sources.jar"
+        "status": "alpha",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1.1.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1.1-sources.jar"
       }
     },
     {
       "id": "26.1",
       "path": "versions/26.1",
       "minecraft": { "build": "26.1", "range": "26.1" },
-      "modVersion": "2.3.0-alpha.6",
+      "modVersion": "2.3.0-alpha.7",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -212,16 +212,16 @@
         ]
       },
       "release": {
-        "status": "unreleased",
-        "artifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1-sources.jar"
+        "status": "alpha",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1-sources.jar"
       }
     },
     {
       "id": "26.1.2",
       "path": "versions/26.1.2",
       "minecraft": { "build": "26.1.2", "range": "26.1.2" },
-      "modVersion": "2.3.0-alpha.6",
+      "modVersion": "2.3.0-alpha.7",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -245,16 +245,16 @@
         ]
       },
       "release": {
-        "status": "unreleased",
-        "artifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1.2.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.1.2-sources.jar"
+        "status": "alpha",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1.2.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.1.2-sources.jar"
       }
     },
     {
       "id": "26.2",
       "path": "versions/26.2",
       "minecraft": { "build": "26.2", "range": ">=26.2 <26.3" },
-      "modVersion": "2.3.0-alpha.6",
+      "modVersion": "2.3.0-alpha.7",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -279,16 +279,16 @@
         ]
       },
       "release": {
-        "status": "unreleased",
-        "artifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.2.x.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.2.x-sources.jar"
+        "status": "alpha",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.2.x.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.2.x-sources.jar"
       }
     },
     {
       "id": "26.3",
       "path": "versions/26.3",
       "minecraft": { "build": "26.3", "range": ">=26.3 <26.4" },
-      "modVersion": "2.3.0-alpha.6",
+      "modVersion": "2.3.0-alpha.7",
       "java": 25,
       "gradle": "9.5.1",
       "loom": "1.16.3",
@@ -313,9 +313,9 @@
         ]
       },
       "release": {
-        "status": "unreleased",
-        "artifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.3.jar",
-        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.6+mc26.3-sources.jar"
+        "status": "alpha",
+        "artifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.3.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.3.0-alpha.7+mc26.3-sources.jar"
       }
     }
   ]

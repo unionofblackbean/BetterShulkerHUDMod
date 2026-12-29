@@ -80,11 +80,14 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
 
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitFor(client -> client.player != null);
+            context.runOnClient(client -> bettershulkerhud.compat.InventoryActionAssertions.verify());
             testMovedMainHandTotemDoesNotRestock(context, singleplayer);
             if (quickShulkerProfile) {
                 testWaterBucketReplacement(context, singleplayer);
                 testPotionContainerReplacement(context, singleplayer);
                 testManualPotionMoveDoesNotRestock(context, singleplayer);
+                testPickedBoxesAndClearance(context, singleplayer);
+                testGlidingRockets(context, singleplayer);
                 testFullInventoryLitematicaHandSwap(context, singleplayer);
                 testMainHandTotemRestock(context, singleplayer);
                 testManualStoreDoesNotRestock(context, singleplayer);
@@ -99,6 +102,7 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
             testHudToggleButtonDrag(context);
             testHudTextInput(context, singleplayer);
             testRecipeBookCoexistsWithHud(context, singleplayer);
+            testConfigPersistence(context);
         }
         LOGGER.info("BSH_CLIENT_GAMETEST_SUCCESS profile={}",
                 quickShulkerProfile ? "quickshulker" : "base");
@@ -311,6 +315,11 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
             var search = new MouseButtonEvent(BundlePanelRenderer.panelX(screen.leftPos) + 24,
                     BundlePanelRenderer.panelY(screen.topPos, screen.imageHeight) + 10, left);
             screen.mouseClicked(search, false);
+            assertTrue(!bettershulkerhud.gui.BundlePanelInteraction.handlePanelDrag(
+                    BundlePanelRenderer.gridX(screen.leftPos) + 6,
+                    BundlePanelRenderer.gridY(screen.topPos, screen.imageHeight) + 6,
+                    GLFW.GLFW_MOUSE_BUTTON_LEFT, 0, screen.leftPos, screen.topPos, screen.imageHeight),
+                    "dragging into the grid from search must not begin a transfer");
             assertTrue(screen.getFocused() != null && screen.getFocused().isFocused(),
                     "search needs a real text input owner");
             "diamond".codePoints().forEach(cp -> screen.charTyped(new CharacterEvent(cp)));
@@ -536,6 +545,171 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
         });
     }
 
+    private static void testPickedBoxesAndClearance(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        resetRememberedItems(context, singleplayer);
+        setInventory(singleplayer, inventory -> {
+            inventory.setSelectedSlot(0);
+            inventory.setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
+            inventory.setItem(1, shulkerWith(Items.STONE, 16));
+            inventory.setItem(2, shulkerWith(Items.STONE, 9));
+            for (int i = 3; i < 36; i++) inventory.setItem(i, new ItemStack(Items.DIAMOND_SWORD));
+        });
+        context.waitTicks(5);
+        context.getInput().pressKey(options -> options.keyInventory);
+        context.waitForScreen(InventoryScreen.class);
+        context.waitFor(client -> BundlePanelRenderer.getVisibleItems().stream()
+                .anyMatch(item -> item.stack().is(Items.STONE) && item.sources().size() == 2));
+        context.runOnClient(client -> {
+            var original = java.util.List.copyOf(Configs.General.CLEAR_SLOT_BLACKLIST.getStrings());
+            var originalMode = Configs.General.CLEAR_SLOT_LIST_MODE.getOptionListValue();
+            try {
+                Configs.General.CLEAR_SLOT_LIST_MODE.setOptionListValue(Configs.ClearanceListMode.BLACKLIST);
+                Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(java.util.List.of(
+                        new ItemStack(Items.DIAMOND_SWORD).getItemName().getString(), "minecraft:diamond_pickaxe"));
+                var stone = BundlePanelRenderer.getVisibleItems().stream()
+                        .filter(item -> item.stack().is(Items.STONE)).findFirst().orElseThrow();
+                QuickShulkerExtractionController.request(stone, true);
+                assertTrue(!QuickShulkerExtractionController.hasActiveOperation(),
+                        "a full inventory of protected tools must not trigger a store");
+                QuickShulkerExtractionController.requestBatch(stone.stack(), 64, 0, false);
+                assertTrue(!QuickShulkerExtractionController.hasActiveOperation(),
+                        "a hotbar swap must not bypass the protected pickaxe");
+            } finally {
+                Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(original);
+                Configs.General.CLEAR_SLOT_LIST_MODE.setOptionListValue(originalMode);
+            }
+        });
+        singleplayer.getServer().runOnServer(server -> {
+            Inventory inventory = server.getPlayerList().getPlayers().getFirst().getInventory();
+            assertEquals(33, countItem(inventory, Items.DIAMOND_SWORD), "keep all protected swords");
+            assertEquals(25, countShulkerItem(inventory, Items.STONE), "no stock moved when blocked");
+        });
+        // Free one slot explicitly for the two successful requests below.
+        setInventorySlot(singleplayer, 12, ItemStack.EMPTY);
+        context.waitFor(client -> client.player.getInventory().getItem(12).isEmpty());
+        context.runOnClient(client -> {
+            var stone = BundlePanelRenderer.getVisibleItems().stream()
+                    .filter(item -> item.stack().is(Items.STONE)).findFirst().orElseThrow();
+            for (var source : stone.sources()) {
+                QuickShulkerExtractionController.request(BundlePanelRenderer.FlatItem.fromPicker(source), true);
+            }
+        });
+        context.waitFor(client -> !QuickShulkerExtractionController.shouldPreserveHudOrderOnScreenTransition()
+                        && countItem(client.player.getInventory(), Items.STONE) == 2,
+                OPERATION_TIMEOUT_TICKS);
+        singleplayer.getServer().runOnServer(server -> {
+            Inventory inventory = server.getPlayerList().getPlayers().getFirst().getInventory();
+            assertTrue(inventory.getItem(0).is(Items.DIAMOND_PICKAXE), "keep pickaxe in slot 0");
+            assertEquals(32, countItem(inventory, Items.DIAMOND_SWORD), "no additional swords moved");
+            assertEquals(15, ShulkerContentsHelper.getStacks(inventory.getItem(1)).getFirst().getCount(),
+                    "first selected box must supply exactly one");
+            assertEquals(8, ShulkerContentsHelper.getStacks(inventory.getItem(2)).getFirst().getCount(),
+                    "queued selection must take from the second box");
+        });
+        context.setScreen(() -> null);
+        context.waitTick();
+    }
+
+    private static void testGlidingRockets(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        resetRememberedItems(context, singleplayer);
+        setInventory(singleplayer, inventory -> {
+            inventory.setSelectedSlot(0);
+            inventory.player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+            inventory.setItem(0, new ItemStack(Items.FIREWORK_ROCKET, 32));
+            inventory.setItem(1, fullShulkerWith(Items.GRASS_BLOCK, 64));
+            for (int i = 2; i < 36; i++) inventory.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        });
+        context.waitFor(client -> client.player != null
+                && client.player.getMainHandItem().is(Items.FIREWORK_ROCKET)
+                && client.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.ELYTRA));
+        context.runOnClient(client -> {
+            // Exercise the game's flight flag in this tick; no world movement or external mods needed.
+            client.player.startFallFlying();
+            try {
+                assertTrue(client.player.isFallFlying(), "glide flag must be active");
+                QuickShulkerExtractionController.requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK));
+                assertTrue(!QuickShulkerExtractionController.hasActiveOperation(),
+                        "projection supply must not swap out flight rockets");
+                assertTrue(client.player.getMainHandItem().is(Items.FIREWORK_ROCKET),
+                        "flight rockets must stay selected");
+            } finally {
+                client.player.stopFallFlying();
+            }
+        });
+        context.waitTicks(5);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            assertTrue(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.ELYTRA),
+                    "equipped elytra must stay equipped");
+            assertTrue(player.getMainHandItem().is(Items.FIREWORK_ROCKET)
+                            && player.getMainHandItem().getCount() == 32,
+                    "server must still hold all rockets");
+            assertEquals(27 * 64, countShulkerItem(player.getInventory(), Items.GRASS_BLOCK),
+                    "no blocks may leave the box while gliding with rockets");
+        });
+    }
+
+    private static void testConfigPersistence(ClientGameTestContext context) {
+        context.setScreen(bettershulkerhud.gui.GuiConfigs::new);
+        context.waitForScreen(bettershulkerhud.gui.GuiConfigs.class);
+        context.runOnClient(client -> {
+            var screen = (bettershulkerhud.gui.GuiConfigs) client.screen;
+            var mode = Configs.General.CLEAR_SLOT_LIST_MODE;
+            var blacklist = Configs.General.CLEAR_SLOT_BLACKLIST;
+            var initial = java.util.List.copyOf(blacklist.getStrings());
+            var initialMode = mode.getOptionListValue();
+            try {
+                // The string-list dialog notifies MaLiLib directly, without closing the parent.
+                blacklist.setStrings(java.util.List.of("minecraft:diamond_pickaxe", "钻石剑"));
+                fi.dy.masa.malilib.config.ConfigManager.getInstance()
+                        .onConfigsChanged(bettershulkerhud.Reference.MOD_ID);
+                assertTrue(readGeneralConfig().getAsJsonArray("clearSlotBlacklist").size() == 2
+                        && "钻石剑".equals(readGeneralConfig().getAsJsonArray("clearSlotBlacklist").get(1).getAsString()),
+                        "closing the list editor must persist localized entries immediately");
+                mode.setOptionListValue(Configs.ClearanceListMode.WHITELIST);
+                var widgetField = fi.dy.masa.malilib.gui.GuiListBase.class.getDeclaredField("widget");
+                widgetField.setAccessible(true);
+                var widget = (fi.dy.masa.malilib.gui.widgets.WidgetListConfigOptions) widgetField.get(screen);
+                widget.markConfigsModified();
+                // The first tab is All; the initial tab is General.
+                screen.mouseClicked(new MouseButtonEvent(13, 31, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0)), false);
+                assertTrue(widgetField.get(screen) != widget, "a real tab click must rebuild the list");
+                assertTrue("whitelist".equals(readGeneralConfig().get("clearSlotListMode").getAsString()),
+                        "switching tabs must save the edited clearance mode");
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError("MaLiLib tab test needs its widget", exception);
+            } finally {
+                blacklist.setStrings(initial);
+                mode.setOptionListValue(initialMode);
+                Configs.saveToFile();
+            }
+        });
+        context.setScreen(() -> null);
+    }
+
+    private static com.google.gson.JsonObject readGeneralConfig() {
+        var path = fi.dy.masa.malilib.util.FileUtils.getConfigDirectory().resolve("better-shulker-hud.json");
+        try {
+            return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(path))
+                    .getAsJsonObject().getAsJsonObject("General");
+        } catch (java.io.IOException exception) {
+            throw new AssertionError("config should exist after editor closes", exception);
+        }
+    }
+
+    private static void assertUnchangedSupply(TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Inventory inventory = player.getInventory();
+            assertEquals(35 * 64, countItem(inventory, Items.SEA_LANTERN), "no hotbar stack may be swapped");
+            assertEquals(27 * 64, countShulkerItem(inventory, Items.GRASS_BLOCK), "source must stay full");
+            assertTrue(player.containerMenu == player.inventoryMenu && player.containerMenu.getCarried().isEmpty(),
+                    "aborted supply must return to the inventory without a carried stack");
+        });
+    }
+
     private static void testFullInventoryLitematicaHandSwap(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         resetRememberedItems(context, singleplayer);
@@ -547,6 +721,56 @@ public final class BetterShulkerHudClientGameTest implements FabricClientGameTes
             inventory.setItem(1, fullShulkerWith(Items.GRASS_BLOCK, 64));
         });
         context.waitTicks(5);
+
+        context.runOnClient(client -> {
+            var mode = Configs.General.CLEAR_SLOT_LIST_MODE.getOptionListValue();
+            var entries = java.util.List.copyOf(Configs.General.CLEAR_SLOT_BLACKLIST.getStrings());
+            try {
+                Configs.General.CLEAR_SLOT_LIST_MODE.setOptionListValue(Configs.ClearanceListMode.BLACKLIST);
+                Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(java.util.List.of("minecraft:sea_lantern"));
+                QuickShulkerExtractionController.requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK));
+                assertTrue(!QuickShulkerExtractionController.hasActiveOperation(),
+                        "a full box must not bypass the clearance list via hand swap");
+                assertTrue(client.player.getInventory().getSelectedItem().is(Items.SEA_LANTERN),
+                        "the protected stack must stay in hand");
+            } finally {
+                Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(entries);
+                Configs.General.CLEAR_SLOT_LIST_MODE.setOptionListValue(mode);
+            }
+        });
+
+        // Hold the same item in two slots so component checks alone cannot hide a stolen selection.
+        context.runOnClient(client -> {
+            QuickShulkerExtractionController.requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK));
+            assertTrue(QuickShulkerExtractionController.hasActiveOperation(), "swap must be awaiting a box");
+            client.player.getInventory().setSelectedSlot(2);
+        });
+        context.waitFor(client -> !QuickShulkerExtractionController.hasActiveOperation()
+                && client.player.containerMenu == client.player.inventoryMenu, OPERATION_TIMEOUT_TICKS);
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            assertEquals(2, client.player.getInventory().getSelectedSlot(), "do not reselect the old slot");
+            client.player.getInventory().setSelectedSlot(0);
+        });
+        assertUnchangedSupply(singleplayer);
+        context.waitTicks(3);
+
+        // Request while eligible, then change the rules before the container sync arrives.
+        var oldList = context.computeOnClient(client ->
+                java.util.List.copyOf(Configs.General.CLEAR_SLOT_BLACKLIST.getStrings()));
+        try {
+            context.runOnClient(client -> {
+                QuickShulkerExtractionController.requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK));
+                assertTrue(QuickShulkerExtractionController.hasActiveOperation(), "second swap must start");
+                Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(java.util.List.of("minecraft:sea_lantern"));
+            });
+            context.waitFor(client -> !QuickShulkerExtractionController.hasActiveOperation()
+                    && client.player.containerMenu == client.player.inventoryMenu, OPERATION_TIMEOUT_TICKS);
+            context.waitTicks(3);
+            assertUnchangedSupply(singleplayer);
+        } finally {
+            context.runOnClient(client -> Configs.General.CLEAR_SLOT_BLACKLIST.setStrings(oldList));
+        }
 
         context.runOnClient(client -> QuickShulkerExtractionController
                 .requestLitematicaRestock(new ItemStack(Items.GRASS_BLOCK)));

@@ -3,7 +3,6 @@ package bettershulkerhud.gui;
 import bettershulkerhud.Reference;
 import bettershulkerhud.config.Configs;
 import bettershulkerhud.config.Hotkeys;
-import fi.dy.masa.malilib.config.ConfigManager;
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.event.InputEventHandler;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
@@ -51,7 +50,6 @@ public final class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
     @Override
     protected void onSettingsChanged() {
         super.onSettingsChanged();
-        ((ConfigManager) ConfigManager.getInstance()).saveAllConfigs();
         InputEventHandler.getKeybindManager().updateUsedKeys();
     }
 
@@ -90,6 +88,13 @@ public final class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
             implements IButtonActionListener {
         @Override
         public void actionPerformedWithButton(ButtonBase button, int mouseButton) {
+            // Rebuilding the list discards edits that MaLiLib normally commits on close.
+            var list = parent.getListWidget();
+            if (list != null && list.wereConfigsModified()) {
+                list.applyPendingModifications();
+                parent.onSettingsChanged();
+                list.clearConfigsModifiedFlag();
+            }
             selectedTab = tab;
             parent.reCreateListWidget();
             if (parent.getListWidget() != null) {

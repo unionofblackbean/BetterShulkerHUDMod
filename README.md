@@ -1,12 +1,16 @@
 # Better Shulker HUD
 
-**MC 26.x · Mod 2.3.0-alpha.6（搜索输入修正）** — [同步内容与操作指南](GUIDE-26x-alpha4.md)
+**MC 26.x · Mod 2.3.0-alpha.7（腾位名单与滑翔保护）** — [同步内容与操作指南](GUIDE-26x-alpha4.md)
 
-HUD 搜索框和定量取货现在使用游戏的文本输入焦点，支持中文输入法预编辑。按 Enter 保留筛选，按 Esc 清空筛选；收起 HUD 或切换界面后，输入框释放键盘焦点。实际输入法效果待游戏内确认。
+满背包腾位、数字键换出整组和投影供物的满包交换现在都检查腾位黑白名单。滑翔中额外保留烟花火箭和鞘翅；等待供物时切换快捷栏，不再抢回旧槽位。整理黑名单仍单独生效，主动存入和同类补齐不受腾位名单限制。
+
+在来源选择器中指定盒子后，排队取物不再改从其他盒子拿。编辑名单后切换设置页会保留修改，从搜索框或滚动条开始拖动不会触发连续取物。
+
+沿用 alpha.6 的修复：HUD 搜索框和定量取货现在使用游戏的文本输入焦点，支持中文输入法预编辑。按 Enter 保留筛选，按 Esc 清空筛选；收起 HUD 或切换界面后，输入框释放键盘焦点。实际输入法效果待游戏内确认。
 
 沿用 alpha.5 的修复：移除 HUD 对原版方块放置预测的拦截，让 Litematica 决定是否接管，修复原版路径漏放本地音效的问题。音效待游戏内确认。
 
-本分支从 2.2.5-beta.3 维护线同步，配方书仅提示缺料，不含 ux.3 的自动合成供料。五个版本均已在本地编译，尚未游戏内验收。仅 26.1.1 保留单击轻松放置回放。
+本分支从 2.2.5-beta.3 维护线同步，配方书仅提示缺料，不含 ux.3 的自动合成供料。五个版本均使用 Java 25，自动回归不能替代多人服和实际模组组合验收。仅 26.1.1 保留单击轻松放置回放。
 
 Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理模组。它会在背包和容器界面中汇总随身潜影盒内容；从 Mod 2.2.0 开始，还可在同一 HUD 中管理末影箱与收纳袋。服务器安装同版本模组后可直接执行三类存储的安全取放，未安装时潜影盒仍沿用 QuickShulker / AxShulkers 兼容路径。
 
@@ -18,7 +22,7 @@ Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理�
 
 每个 `versions/` 子目录都是可独立构建的完整 Gradle 工程。JAR 必须与 Minecraft 版本完全匹配，不能跨版本混用。
 
-版本号始终成对标注，例如 `Minecraft 26.2.x / Mod 2.3.0-alpha.6`。单独出现的 `26.2.x` 是 Minecraft 游戏版本，`2.3.0-alpha.6` 是 Better Shulker HUD 自身的 Mod 版本。JAR 使用 `BetterShulkerHud-<Mod版本>+mc<Minecraft版本>.jar`，例如 `BetterShulkerHud-2.3.0-alpha.6+mc26.2.x.jar`。
+版本号始终成对标注，例如 `Minecraft 26.2.x / Mod 2.3.0-alpha.7`。单独出现的 `26.2.x` 是 Minecraft 游戏版本，`2.3.0-alpha.7` 是 Better Shulker HUD 自身的 Mod 版本。JAR 使用 `BetterShulkerHud-<Mod版本>+mc<Minecraft版本>.jar`，例如 `BetterShulkerHud-2.3.0-alpha.7+mc26.2.x.jar`。
 
 Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护；默认 CI、批量构建和回归测试只覆盖五条 26.x 源码线。仍可用 `Build-Version.ps1 -Id <旧版本>` 或 `Build-All.ps1 -Id <旧版本>` 显式构建历史源码，但不代表恢复支持。
 
@@ -30,11 +34,11 @@ Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护
 | `>=1.21.6 <=1.21.8` | `2.1.2` | 2.1.x（Issue #6 渲染层级修复，待人工验收） | `deprecated` | 21 | [`versions/1.21.8`](versions/1.21.8) |
 | `>=1.21.9 <=1.21.10` | `2.1.3` | 完整 2.1.x | `deprecated` | 21 | [`versions/1.21.10`](versions/1.21.10) |
 | `1.21.11` | `2.0.6` | 稳定 2.0.x | `deprecated` | 21 | [`versions/1.21.11`](versions/1.21.11) |
-| `26.1.1` | `2.3.0-alpha.6` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.1`](versions/26.1.1) |
-| `26.1` | `2.3.0-alpha.6` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1`](versions/26.1) |
-| `26.1.2` | `2.3.0-alpha.6` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.2`](versions/26.1.2) |
-| `>=26.2 <26.3` | `2.3.0-alpha.6` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.2`](versions/26.2) |
-| `>=26.3 <26.4` | `2.3.0-alpha.6` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.3`](versions/26.3) |
+| `26.1.1` | `2.3.0-alpha.7` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.1`](versions/26.1.1) |
+| `26.1` | `2.3.0-alpha.7` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1`](versions/26.1) |
+| `26.1.2` | `2.3.0-alpha.7` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.1.2`](versions/26.1.2) |
+| `>=26.2 <26.3` | `2.3.0-alpha.7` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.2`](versions/26.2) |
+| `>=26.3 <26.4` | `2.3.0-alpha.7` | 来源保护、跨盒定量取货、快捷栏、库存搜索与只读缺料提示 | `active` | 25 | [`versions/26.3`](versions/26.3) |
 <!-- generated:maintained-versions:end -->
 
 详细差异见 [VERSION_MATRIX.md](VERSION_MATRIX.md)，更新记录见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
@@ -44,7 +48,7 @@ Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护
 - `versions/` 是当前维护源码的唯一入口，版本、依赖、测试和发布状态由 [`versions.json`](versions.json) 统一管理。
 - 仓库根目录的 Gradle 工程是历史 `Minecraft 26.1.2 / Mod 1.8.8` 源码，只用于追溯，不参与当前 CI，也不是 26.1 的新适配基础。
 - 历史根工程会在基础设施稳定后通过单独的机械迁移 PR 移到 `legacy/26.1.2-1.8.8`；当前阶段不改动其源码。
-- GitHub Release 使用 `release-YYYY.MM-rN` 发布列车标签；每个附件文件名和 JAR 内元数据仍保留真实 Mod 与 Minecraft 版本。
+- 正式发布列车使用 `release-YYYY.MM-rN`；各维护版本同号的 alpha 预览使用 `v<Mod 版本>` 标签。附件文件名和 JAR 内元数据均标明真实 Mod 与 Minecraft 版本。
 - 新分支使用 `codex/mc-<Minecraft版本>-mod-<Mod版本>-<用途>`；PR 与 Release 标题使用 `[MC <Minecraft版本>][Mod <Mod版本>] <内容>`。涉及全部维护版本时，Minecraft 写 `all`，Mod 部分列出所有实际版本。
 
 ## 主要功能
@@ -58,7 +62,7 @@ Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护
 - 可选适配 ModernUI、CozyUI+、REI、JEI、EMI 和 Litematica，具体支持范围以版本矩阵为准。
 - 末影箱和收纳袋的真实取放要求服务器安装同版本 Better Shulker HUD。潜影盒在服务器未安装本模组时仍可选择 QuickShulker 或 AxShulkers 后端；没有任何可用后端时只提供预览。
 - 使用 MaLiLib 原生设置界面管理 HUD、快捷键、补货、整理和诊断选项。
-- 点击配方书或 JEI 配方时，可从随身潜影盒提取缺少材料并让原版填入 2×2/3×3 合成格；成品仍由玩家手动取出。工作台 3×3 取料要求服务器安装同版本 Better Shulker HUD。
+- 配方书悬停时可查看随身潜影盒中的材料余量与缺口。此分支只读，不自动取料填格，也不接管 JEI 配方转移。
 
 ## 本地候选更新：Minecraft 26.1 / 26.1.1 / 26.1.2 / 26.2.x · Mod 2.2.5-beta.1
 
@@ -69,7 +73,7 @@ Minecraft 1.21.x 源码与已发布文件仅作历史保留，不再日常维护
 
 ## 前次修复（Mod 2.0.6 / 2.1.2 / 2.1.3 / 2.2.3）
 
-- 26.1.1、26.1.2 与 26.2 在“背包已满、目标潜影盒也满、无法常规腾位”时，可把当前手中整组物品与目标潜影盒槽位直接交换，轻松放置不再因没有临时空位而中断。
+- 五条 26.x 维护线在“背包已满、目标潜影盒也满、无法常规腾位”时，仅在腾位名单和滑翔保护允许时，才会把当前手中整组物品与目标潜影盒槽位直接交换。
 - 整组交换复用 QuickShulker/AxShulkers 的真实容器，校验双方物品与数量、空光标及服务端同步；未改动 Litematica 投影或 Easy Place 根本判定。
 - 修复从 HUD 连续取出物品时，QuickShulker/AxShulkers 的临时容器界面切换被误判为玩家关闭背包的问题。
 - 在背包仍打开且未切换页面时，只刷新数量和来源，不重新排序 HUD；连续点击同一坐标会继续取出原物品。

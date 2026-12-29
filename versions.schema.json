@@ -93,7 +93,7 @@
           "additionalProperties": false,
           "required": ["status", "artifact", "sourcesArtifact"],
           "properties": {
-            "status": { "enum": ["stable", "beta", "held", "unreleased"] },
+            "status": { "enum": ["stable", "beta", "alpha", "held", "unreleased"] },
             "blockingIssue": { "type": "integer", "minimum": 1 },
             "artifact": { "type": "string", "pattern": "\\.jar$" },
             "sourcesArtifact": { "type": "string", "pattern": "-sources\\.jar$" }
