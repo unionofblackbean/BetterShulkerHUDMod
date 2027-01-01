@@ -6,13 +6,21 @@ Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理�
 
 > 当前版本仍在测试，可能存在较多 Bug。反馈时请提供 Minecraft 版本、Mod 版本、Fabric Loader、Fabric API、复现步骤、疑似冲突 Mod 和 `latest.log`。QQ 群：`1093770867`。
 
-## 26.x ux.3 预览更新
+## Minecraft 26.4 / 26.4.1 · Mod 2.4.0-beta.2 预览版
+
+[下载与更新说明](https://github.com/unionofblackbean/BetterShulkerHUDMod/releases/tag/v2.4.0-beta.2) · [物资工具使用指南](GUIDE-26x-materials.md) · [26.4 源码](versions/26.4) · [26.4.1 源码](versions/26.4.1)
+
+按 **E** 打开背包，点击 HUD 漏斗旁的书本。支持固定物资监视、工程清单与投影材料导入、按来源取用、跨盒智能合并。修复 JEI 挡住面板、收起后拦截鼠标以及缺少 MaLiLib 时客户端崩溃的问题。备料和合并需可用的 QuickShulker 通道；没有通道时只能预览，不会自动合成。
+
+两版均使用 Java 25、Fabric Loader 0.20.1+，另装对应的 Fabric API 和客户端 MaLiLib 0.31.2。只安装游戏版本匹配的一个主 JAR。旧版不在本次发布范围内。
+
+## 此前的 26.x ux.3 预览更新
 
 26.1、26.1.1、26.1.2、26.2.x、26.3 的五版预览含整块 HUD 拖动、真实容量和来源提示；本轮还修复页脚标签遮挡、配方书避让、分类悬停名称、空网格常驻灰字、MaLiLib 模组名与 Mod Menu 配置入口。26.1.2 此次从旧 2.0.x 升级至 2.2.x 完整便携存储功能线，而不只是视觉调整。各版更新与适配差异见 [更新记录](RELEASE_NOTES.md)，测试证据和未覆盖项见 [ux.3 验证说明](docs/ux3/VALIDATION-UX3.md)。这仍是 beta 预览，26.2/26.3 Item Scroller 精确版本联测以及你的实际整合包/联机环境未被本次自动测试覆盖。
 
 ## 当前维护版本
 
-每个 `versions/` 子目录都是可独立构建的完整 Gradle 工程。JAR 必须与 Minecraft 版本完全匹配，不能跨版本混用。
+下表显示本分支的源码版本，历史发布以对应标签和 JAR 内声明为准。请保留完整仓库目录再进入各 `versions/` 子项目构建，26.4 与 26.4.1 会从仓库根目录引用 `shared-core`、`shared-client` 和共用的编译依赖。
 
 版本号始终成对标注，例如 `Minecraft 26.2.x / Mod 2.2.5-beta.5.ux.3`。单独出现的 `26.2.x` 是 Minecraft 游戏版本，`2.2.5-beta.5.ux.3` 是 Better Shulker HUD 自身的 Mod 版本。JAR 使用 `BetterShulkerHud-<Mod版本>+mc<Minecraft版本>.jar`，例如 `BetterShulkerHud-2.2.5-beta.5.ux.3+mc26.2.x.jar`。
 
@@ -29,6 +37,8 @@ Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理�
 | `26.1.2` | `2.2.5-beta.5.ux.3` | 便携存储与潜影盒配方供料（背包2×2、工作台3×3） | `active` | 25 | [`versions/26.1.2`](versions/26.1.2) |
 | `>=26.2 <26.3` | `2.2.5-beta.5.ux.3` | 便携存储与潜影盒配方供料（背包2×2、工作台3×3） | `active` | 25 | [`versions/26.2`](versions/26.2) |
 | `>=26.3 <26.4` | `2.2.5-beta.5.ux.3` | 便携存储与潜影盒配方供料（背包2×2、工作台3×3；26.3 候选） | `active` | 25 | [`versions/26.3`](versions/26.3) |
+| `26.4` | `2.4.0-beta.2` | 固定物资监视、工程备料、取用策略与智能合并 | `active` | 25 | [`versions/26.4`](versions/26.4) |
+| `26.4.1` | `2.4.0-beta.2` | 固定物资监视、工程备料、取用策略与智能合并 | `active` | 25 | [`versions/26.4.1`](versions/26.4.1) |
 <!-- generated:maintained-versions:end -->
 
 详细差异见 [VERSION_MATRIX.md](VERSION_MATRIX.md)，更新记录见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
@@ -38,8 +48,8 @@ Better Shulker HUD 是一个以 Fabric 客户端为主体的便携存储管理�
 - `versions/` 是当前维护源码的唯一入口，版本、依赖、测试和发布状态由 [`versions.json`](versions.json) 统一管理。
 - 仓库根目录的 Gradle 工程是历史 `Minecraft 26.1.2 / Mod 1.8.8` 源码，只用于追溯，不参与当前 CI，也不是 26.1 的新适配基础。
 - 历史根工程会在基础设施稳定后通过单独的机械迁移 PR 移到 `legacy/26.1.2-1.8.8`；当前阶段不改动其源码。
-- GitHub Release 使用 `release-YYYY.MM-rN` 发布列车标签；每个附件文件名和 JAR 内元数据仍保留真实 Mod 与 Minecraft 版本。
-- 新分支使用 `codex/mc-<Minecraft版本>-mod-<Mod版本>-<用途>`；PR 与 Release 标题使用 `[MC <Minecraft版本>][Mod <Mod版本>] <内容>`。涉及全部维护版本时，Minecraft 写 `all`，Mod 部分列出所有实际版本。
+- 同一 Mod 版本可使用 `v<Mod版本>` 标签；混合版本使用发布列车。每个附件保留真实 Mod 和 Minecraft 版本，详见[命名规范](VERSIONING.md)。
+- 新分支使用 `codex/mc-<Minecraft版本>-mod-<Mod版本>-<用途>`；PR 与 Release 标题使用 `[MC <Minecraft版本>][Mod <Mod版本>] <内容>`。发布标题列出实际游戏范围。
 
 ## 主要功能
 

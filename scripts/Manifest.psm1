@@ -173,4 +173,51 @@ function Read-ReleaseTrain {
     return Get-Content -LiteralPath $fullPath -Raw -Encoding utf8 | ConvertFrom-Json
 }
 
-Export-ModuleMember -Function Get-RepositoryRoot, Resolve-RepositoryPath, Read-VersionManifest, Read-GradleProperties, Get-VersionEntry, Get-MaintainedVersionsTable, Get-VersionMatrixTable, Get-CompatibilityMatrixTable, Set-GeneratedMarkdownBlock, Get-BuildMatrix, Read-ReleaseTrain
+function Get-MinecraftReleaseLabel {
+    param([Parameter(Mandatory = $true)][string]$Range)
+
+    if ($Range -cmatch '^\d+\.\d+(?:\.\d+)?$') {
+        $Range
+    } elseif ($Range -cmatch '^>=(\d+)\.(\d+) <(\d+)\.(\d+)$' -and
+            $Matches[1] -eq $Matches[3] -and [int]$Matches[4] -eq (1 + [int]$Matches[2])) {
+        "$($Matches[1]).$($Matches[2]).x"
+    } elseif ($Range -cmatch '^>=(\d+(?:\.\d+){1,2}) <=(\d+(?:\.\d+){1,2})$') {
+        "$($Matches[1])$([char]0x2013)$($Matches[2])"
+    } else {
+        throw "No release title format defined for Minecraft '$Range'."
+    }
+}
+
+function Assert-ReleaseIdentity {
+    param(
+        [Parameter(Mandatory = $true)]$Manifest,
+        [Parameter(Mandatory = $true)]$Train
+    )
+
+    # Check only when preparing a release. Historical trains remain readable as snapshots.
+    if ($Train.prerelease -isnot [bool]) {
+        throw 'The release prerelease field must be a JSON boolean.'
+    }
+    $ids = @($Train.versions)
+    if (!$ids.Count -or @($ids | Select-Object -Unique).Count -ne $ids.Count) {
+        throw 'A release needs one or more distinct Minecraft build targets.'
+    }
+    $entries = @($ids | ForEach-Object { Get-VersionEntry -Manifest $Manifest -Id $_ } |
+        Sort-Object { [version]$_.minecraft.build })
+    $labels = foreach ($entry in $entries) {
+        Get-MinecraftReleaseLabel $entry.minecraft.range
+        if ($entry.release.status -in @('held', 'unreleased')) {
+            throw "$($entry.id) is not eligible for release ($($entry.release.status))."
+        }
+        if (!$Train.prerelease -and ($entry.release.status -ne 'stable' -or $entry.modVersion -match '-')) {
+            throw "Cannot publish $($entry.id) / $($entry.modVersion) as stable."
+        }
+    }
+    $modVersions = @($entries | ForEach-Object { $_.modVersion } | Select-Object -Unique)
+    $prefix = "[MC $($labels -join ' / ')][Mod $($modVersions -join ' / ')] "
+    if ([string]$Train.title -cnotmatch ('^' + [regex]::Escape($prefix) + '\S[^\r\n]*\z')) {
+        throw "Release title does not match versions.json. Expected: $prefix<summary>"
+    }
+}
+
+Export-ModuleMember -Function Get-RepositoryRoot, Resolve-RepositoryPath, Read-VersionManifest, Read-GradleProperties, Get-VersionEntry, Get-MaintainedVersionsTable, Get-VersionMatrixTable, Get-CompatibilityMatrixTable, Set-GeneratedMarkdownBlock, Get-BuildMatrix, Read-ReleaseTrain, Get-MinecraftReleaseLabel, Assert-ReleaseIdentity

@@ -10,6 +10,23 @@ foreach ($entry in $manifest.versions) {
     $projectPath = Resolve-RepositoryPath $entry.path
     $fabricPath = Join-Path $projectPath 'src/main/resources/fabric.mod.json'
     $fabric = Get-Content -LiteralPath $fabricPath -Raw -Encoding utf8 | ConvertFrom-Json
+    if ($entry.id -in @('26.4', '26.4.1')) {
+        # Fabric JEI discovers plugins from metadata; an annotated class alone is invisible.
+        foreach ($binding in @{
+            jei_mod_plugin = 'bettershulkerhud.compat.JeiExclusionPlugin'
+            rei_client = 'bettershulkerhud.compat.ReiExclusionPlugin'
+        }.GetEnumerator()) {
+            $registered = @($fabric.entrypoints.($binding.Key))
+            if ($registered.Count -ne 1 -or $registered[0] -cne $binding.Value) {
+                throw "$($entry.id): missing or duplicate $($binding.Key) overlay entrypoint."
+            }
+        }
+        foreach ($id in 'jei', 'roughlyenoughitems', 'malilib') {
+            if ($null -ne $fabric.depends.PSObject.Properties[$id]) {
+                throw "$($entry.id): the common server jar must not require $id."
+            }
+        }
+    }
     foreach ($optionalId in $optionalIds) {
         if ($null -ne $fabric.depends.PSObject.Properties[$optionalId]) {
             throw "$($entry.id): optional compatibility '$optionalId' became a hard Fabric dependency."

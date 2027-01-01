@@ -108,6 +108,7 @@ function Find-BuiltArtifact {
 
 $manifest = Read-VersionManifest
 $train = Read-ReleaseTrain $ReleaseManifest
+Assert-ReleaseIdentity -Manifest $manifest -Train $train
 if ([string]$train.train -notmatch '^release-[0-9]{4}\.[0-9]{2}-r[0-9]+(?:-beta\.[0-9]+)?$') {
     throw "Invalid release train tag: $($train.train)"
 }

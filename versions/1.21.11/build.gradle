@@ -17,6 +17,18 @@ repositories {
     maven { url 'https://jitpack.io' }
     maven { url 'https://maven.shedaniel.me' }
     maven { url 'https://maven.blamejared.com' }
+    // The upstream Maven mirror pruned 0.27.16. Resolve only this exact coordinate
+    // from the publisher's original Modrinth file (GcWjdA9I / oaU4Ys3J).
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = 'https://cdn.modrinth.com/data/GcWjdA9I/versions/oaU4Ys3J/'
+                patternLayout { artifact '[artifact]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeVersion 'fi.dy.masa.malilib', 'malilib-fabric-1.21.11', '0.27.16' }
+    }
     maven {
         url 'https://masa.dy.fi/maven/sakura-ryoko'
         content { includeGroupAndSubgroups 'fi.dy.masa' }

@@ -18,14 +18,16 @@ codex/mc-26.2.x-mod-2.2.3-fix-scrollbar
 BetterShulkerHud-2.2.3+mc26.2.x.jar
 ```
 
-涉及全部维护版本时，Minecraft 写 `all`，Mod 部分按实际情况列出全部版本，例如：
+仅分支与 PR 可以用 `all` 表示全部维护版本，例如：
 
 ```text
 codex/mc-all-mod-2.0.6-2.1.2-2.1.3-2.2.3-fix-scrollbar
 [MC all][Mod 2.0.6 / 2.1.2 / 2.1.3 / 2.2.3] 修复 HUD 滚动条输入
 ```
 
-每个 GitHub Release 都由此目录下同名 JSON 清单驱动。标签与清单中的 `train` 必须完全一致，例如：
+Release 标题按 Minecraft 版本升序逐项列明范围，Mod 版本按首次出现顺序去重。单一 Mod 版本可使用 `v<Mod版本>`，详见[统一命名规范](../VERSIONING.md)。
+
+通过发布列车创建的 GitHub Release 由此目录下同名 JSON 清单驱动。标签与清单中的 `train` 必须完全一致，例如：
 
 ```text
 release-trains/release-2026.08-r1-beta.1.json

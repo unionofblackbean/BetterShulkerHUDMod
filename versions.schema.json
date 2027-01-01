@@ -72,7 +72,7 @@
           "type": "object",
           "additionalProperties": { "type": "string", "minLength": 1 }
         },
-        "featureLevel": { "enum": ["2.0.x", "2.1.x", "2.2.x"] },
+        "featureLevel": { "enum": ["2.0.x", "2.1.x", "2.2.x", "2.3.x", "2.4.x"] },
         "featureSummary": { "type": "string" },
         "maintenanceLevel": { "enum": ["active", "maintenance", "deprecated"] },
         "tests": {
@@ -93,7 +93,7 @@
           "additionalProperties": false,
           "required": ["status", "artifact", "sourcesArtifact"],
           "properties": {
-            "status": { "enum": ["stable", "beta", "held", "unreleased"] },
+            "status": { "enum": ["stable", "alpha", "beta", "rc", "held", "unreleased"] },
             "blockingIssue": { "type": "integer", "minimum": 1 },
             "artifact": { "type": "string", "pattern": "\\.jar$" },
             "sourcesArtifact": { "type": "string", "pattern": "-sources\\.jar$" }

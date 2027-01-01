@@ -322,6 +322,74 @@
         "artifact": "BetterShulkerHud-2.2.5-beta.5.ux.3+mc26.3.jar",
         "sourcesArtifact": "BetterShulkerHud-2.2.5-beta.5.ux.3+mc26.3-sources.jar"
       }
+    },
+    {
+      "id": "26.4",
+      "path": "versions/26.4",
+      "minecraft": { "build": "26.4", "range": "26.4" },
+      "modVersion": "2.4.0-beta.2",
+      "java": 25,
+      "gradle": "9.8.2",
+      "loom": "1.19.7",
+      "loader": { "build": "0.20.1", "requirement": ">=0.20.1" },
+      "fabricApi": "0.169.4+26.4",
+      "malilib": "fi.dy.masa.malilib:malilib-fabric-26.4.1:0.31.2",
+      "optionalCompatibility": {
+        "quickShulker": "3.1.1-26.4",
+        "rei": "26.4.827",
+        "jei": "32.5.0.16",
+        "itemScroller": "0.34.3"
+      },
+      "featureLevel": "2.4.x",
+      "featureSummary": "固定物资监视、工程备料、取用策略与智能合并",
+      "maintenanceLevel": "active",
+      "tests": {
+        "clientGameTest": true,
+        "serverIntegration": true,
+        "compatibilityProfiles": [
+          { "id": "quickshulker", "property": "compat_quickshulker", "ci": false },
+          { "id": "itemscroller", "property": "itemscroller_test_jar", "ci": false, "requiresLocalArtifact": true }
+        ]
+      },
+      "release": {
+        "status": "beta",
+        "artifact": "BetterShulkerHud-2.4.0-beta.2+mc26.4.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.4.0-beta.2+mc26.4-sources.jar"
+      }
+    },
+    {
+      "id": "26.4.1",
+      "path": "versions/26.4.1",
+      "minecraft": { "build": "26.4.1", "range": "26.4.1" },
+      "modVersion": "2.4.0-beta.2",
+      "java": 25,
+      "gradle": "9.8.2",
+      "loom": "1.19.7",
+      "loader": { "build": "0.20.1", "requirement": ">=0.20.1" },
+      "fabricApi": "0.170.1+26.4.1",
+      "malilib": "fi.dy.masa.malilib:malilib-fabric-26.4.1:0.31.2",
+      "optionalCompatibility": {
+        "quickShulker": "3.1.1-26.4",
+        "rei": "26.4.827",
+        "jei": "32.5.0.18",
+        "itemScroller": "0.34.3"
+      },
+      "featureLevel": "2.4.x",
+      "featureSummary": "固定物资监视、工程备料、取用策略与智能合并",
+      "maintenanceLevel": "active",
+      "tests": {
+        "clientGameTest": true,
+        "serverIntegration": true,
+        "compatibilityProfiles": [
+          { "id": "quickshulker", "property": "compat_quickshulker", "ci": false },
+          { "id": "itemscroller", "property": "itemscroller_test_jar", "ci": false, "requiresLocalArtifact": true }
+        ]
+      },
+      "release": {
+        "status": "beta",
+        "artifact": "BetterShulkerHud-2.4.0-beta.2+mc26.4.1.jar",
+        "sourcesArtifact": "BetterShulkerHud-2.4.0-beta.2+mc26.4.1-sources.jar"
+      }
     }
   ]
 }
