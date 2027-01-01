@@ -1,0 +1,30 @@
+// Run deterministic material checks without starting a game or loading optional mods.
+def materialCheckClasses = layout.buildDirectory.dir('classes/materialChecks')
+def materialCompile = tasks.register('compileMaterialChecks', JavaCompile) {
+    dependsOn tasks.named('compileJava')
+    classpath = sourceSets.main.output
+    source fileTree('../../shared-core/src/materialTest/java')
+    options.encoding = 'UTF-8'
+    destinationDirectory.set(materialCheckClasses)
+}
+def materials = tasks.register('verifyMaterialRules', JavaExec) {
+    group = 'verification'
+    dependsOn materialCompile
+    classpath = files(materialCheckClasses, sourceSets.main.output)
+    mainClass = 'bettershulkerhud.core.MaterialChecks'
+}
+tasks.named('check') { dependsOn materials }
+
+// A single Mod tag may cover multiple MC builds. Never assign project.version from it.
+def releaseMod = providers.gradleProperty('releaseModVersion')
+def declaredMod = project.mod_version.toString()
+tasks.register('verifyReleaseVersion') {
+    group = 'verification'
+    inputs.property('releaseModVersion', releaseMod.orElse(''))
+    inputs.property('declaredModVersion', declaredMod)
+    doLast {
+        if (releaseMod.orNull != declaredMod) {
+            throw new GradleException("Expected release tag v$declaredMod, got v" + releaseMod.getOrElse('(missing)'))
+        }
+    }
+}

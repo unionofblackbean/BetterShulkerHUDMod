@@ -26,9 +26,14 @@ function Get-JsonPropertyValue {
 }
 
 $manifest = Read-VersionManifest
+if ($PSVersionTable.PSVersion -ge [version]'7.4' -and
+        !(Test-Json -LiteralPath (Resolve-RepositoryPath 'versions.json') -SchemaFile (Resolve-RepositoryPath 'versions.schema.json'))) {
+    throw 'versions.json is not valid against versions.schema.json.'
+}
 Assert-Equal $manifest.schemaVersion 1 'versions.json schemaVersion'
 Assert-Equal $manifest.repository.slug 'unionofblackbean/BetterShulkerHUDMod' 'repository slug'
 Assert-Equal $manifest.repository.defaultBranch 'master' 'default branch'
+Assert-Equal $manifest.repository.releaseArtifactPrefix 'BetterShulkerHud' 'release artifact prefix'
 
 $ids = @($manifest.versions | ForEach-Object { [string]$_.id })
 $duplicateIds = @($ids | Group-Object | Where-Object Count -gt 1)
@@ -53,6 +58,19 @@ foreach ($entry in $manifest.versions) {
     $properties = Read-GradleProperties $propertiesPath
     Assert-Equal $properties.minecraft_version $entry.minecraft.build "$label minecraft_version"
     Assert-Equal $properties.mod_version $entry.modVersion "$label mod_version"
+    # Apply the new naming policy to the new line; ux.3 and older snapshots retain their suffixes.
+    if ($entry.featureLevel -eq '2.4.x' -or $entry.id -in @('26.4', '26.4.1')) {
+        $number = [regex]::Match($entry.modVersion, '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(alpha|beta|rc)\.[1-9][0-9]*)?\z')
+        if (!$number.Success) {
+            throw "$label must use X.Y.Z or X.Y.Z-(alpha|beta|rc).N without a tag prefix or Minecraft suffix."
+        }
+        $line = '{0}.{1}.x' -f $number.Groups[1].Value, $number.Groups[2].Value
+        $stage = if ($number.Groups[3].Success) { $number.Groups[3].Value } else { 'stable' }
+        Assert-Equal $entry.featureLevel $line "$label feature level"
+        if ($entry.release.status -notin @('held', 'unreleased')) {
+            Assert-Equal $entry.release.status $stage "$label release status"
+        }
+    }
     Assert-Equal $properties.loader_version $entry.loader.build "$label loader_version"
     Assert-Equal $properties.fabric_api_version $entry.fabricApi "$label fabric_api_version"
     Assert-Equal $properties.loom_version $entry.loom "$label loom_version"
@@ -86,6 +104,11 @@ foreach ($entry in $manifest.versions) {
 
     if ([string]::IsNullOrWhiteSpace([string]$properties.artifact_minecraft_version)) {
         throw "$label artifact_minecraft_version is missing."
+    }
+    if ($entry.featureLevel -eq '2.4.x') {
+        $mcSuffix = (Get-MinecraftReleaseLabel $entry.minecraft.range).Replace([char]0x2013, [char]'-')
+        Assert-Equal $properties.artifact_minecraft_version $mcSuffix "$label artifact Minecraft suffix"
+        Assert-Equal $entry.id $entry.minecraft.build "$label Minecraft build ID"
     }
     if (-not ([string]$properties.artifact_minecraft_version).Contains([string]$entry.minecraft.build)) {
         throw "$label artifact_minecraft_version does not contain build version $($entry.minecraft.build)."

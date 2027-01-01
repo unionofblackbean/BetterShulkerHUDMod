@@ -1,0 +1,3 @@
+# Linux CI invokes each Gradle wrapper with bash.
+26.4/gradlew text eol=lf
+26.4.1/gradlew text eol=lf

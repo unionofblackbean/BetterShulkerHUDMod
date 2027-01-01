@@ -1,0 +1,22 @@
+{
+    "required": true,
+    "package": "bettershulkerhud.mixin",
+    "plugin": "bettershulkerhud.HudMixinPlugin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "InventoryScreenMixin",
+        "SlotWidgetMixin",
+        "LocalPlayerDropMixin",
+        "RecipeStockMixin",
+        "PlayerInventoryScreenMixin",
+        "AbstractContainerScreenMixin",
+        "AbstractRecipeBookScreenMixin",
+        "ClientPacketListenerMixin",
+        "GuiScreenMixin",
+        "ItemScrollerInputHandlerMixin",
+        "LitematicaInventoryUtilsMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

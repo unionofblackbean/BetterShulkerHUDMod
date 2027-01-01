@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'Manifest.psm1') -Force
 $manifest = Read-VersionManifest
 $train = Read-ReleaseTrain $ReleaseManifest
+Assert-ReleaseIdentity -Manifest $manifest -Train $train
 $rows = [System.Collections.Generic.List[object]]::new()
 foreach ($id in $train.versions) {
     $entry = Get-VersionEntry -Manifest $manifest -Id $id
